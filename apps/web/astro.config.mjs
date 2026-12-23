@@ -24,6 +24,7 @@ export default defineConfig({
   image: { service: passthroughImageService() }, // photos come ready in three sizes from the API's worker
   vite: {
     define: { __ALLOW_INDEXING__: JSON.stringify(allowIndexing) },
-    ssr: { noExternal: true }, // the server image then needs only dist/, without node_modules
+    // The server image then needs only dist/, without node_modules. Build only: it makes `astro dev` hang.
+    ssr: process.argv.includes('build') ? { noExternal: true } : {},
   },
 });
