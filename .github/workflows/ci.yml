@@ -53,6 +53,9 @@ jobs:
       # Throwaway values for the CI services only. Real keys never go in this file.
       NODE_ENV: test
       DJANGO_SECRET_KEY: ci-only-not-secret
+      JWT_ACCESS_SECRET: ci-only-access-key-0123456789abcdef
+      JWT_REFRESH_SECRET: ci-only-refresh-key-0123456789abcdef
+      PHONE_HASH_KEY: ci-only-phone-key-0123456789abcdef
       DATABASE_URL: postgres://ci:ci-only-password@localhost:5432/maatusanthai
       DATABASE_URL_TEST: postgres://ci:ci-only-password@localhost:5432/maatusanthai_test
       REDIS_URL: redis://localhost:6379
@@ -110,7 +113,9 @@ jobs:
             dockerfile: apps/api/Dockerfile
           - name: web
             dockerfile: apps/admin/Dockerfile
+          - name: site
+            dockerfile: apps/web/Dockerfile
     steps:
       - uses: actions/checkout@v5
       - name: Build the ${{ matrix.name }} image
-        run: docker build -f ${{ matrix.dockerfile }} --build-arg VITE_API_URL=https://api.example.test -t maatusanthai-${{ matrix.name }}:ci .
+        run: docker build -f ${{ matrix.dockerfile }} --build-arg VITE_API_URL=https://api.example.test --build-arg SITE_URL=https://example.test -t maatusanthai-${{ matrix.name }}:ci .
