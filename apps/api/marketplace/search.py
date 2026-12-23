@@ -1,0 +1,211 @@
+"""Listing search for buyers. Returns live posts only, with an approximate point and never the exact pin."""
+
+import base64
+import binascii
+import json
+import math
+from dataclasses import dataclass
+from decimal import Decimal
+from typing import Literal, Protocol
+
+from django.db.models import BooleanField, Prefetch, QuerySet
+from django.db.models.expressions import RawSQL
+
+from accounts.models import User
+from core.errors import ApiError
+from listings import media_service
+from listings.models import Listing, ListingMedia, ListingStatus, MediaKind, MediaStatus
+from marketplace.models import Favourite
+from marketplace.schemas import CardOut, Photo, Point
+
+RADII_KM = (10, 25, 50, 100)
+APPROX_GRID_DEGREES = 0.02  # about 2 km: buyers see the area, not the farm
+PAGE_SIZE = 20
+MAX_DISTANCE_OFFSET = 2000
+
+
+@dataclass(frozen=True)
+class Filters:
+    state_id: int | None = None
+    district_id: int | None = None
+    taluk_id: int | None = None
+    village_id: int | None = None
+    latitude: float | None = None
+    longitude: float | None = None
+    radius_km: int | None = None
+    animal_type_id: int | None = None
+    breed_id: int | None = None
+    sex: str | None = None
+    min_price_paise: int | None = None
+    max_price_paise: int | None = None
+    cursor: str | None = None
+
+    @property
+    def by_distance(self) -> bool:
+        return self.latitude is not None or self.longitude is not None or self.radius_km is not None
+
+    @property
+    def by_place(self) -> bool:
+        return any(v is not None for v in (self.state_id, self.district_id, self.taluk_id, self.village_id))
+
+
+def approx_point(latitude: Decimal | None, longitude: Decimal | None) -> Point | None:
+    """The centre of the grid cell the pin falls in. The same for every post in that cell."""
+    if latitude is None or longitude is None:
+        return None
+    step = APPROX_GRID_DEGREES
+
+    def snap(value: Decimal) -> float:
+        return round((math.floor(float(value) / step) + 0.5) * step, 4)
+
+    return Point(latitude=snap(latitude), longitude=snap(longitude))
+
+
+def photo_out(media: ListingMedia) -> Photo | None:
+    sizes = media.processed.get("sizes", {})
+    if not media.processed.get("public") or not sizes:
+        return None
+    small, medium = sizes.get("320"), sizes.get("800")
+    large = sizes.get("1600") or medium
+    if not (small and medium and large):
+        return None
+    return Photo(
+        small=media_service.public_url(small),
+        medium=media_service.public_url(medium),
+        large=media_service.public_url(large),
+    )
+
+
+def public_photos_prefetch() -> (
+    "Prefetch[Literal['media'], QuerySet[ListingMedia], Literal['public_photos']]"
+):
+    return Prefetch(
+        "media",
+        queryset=ListingMedia.objects.filter(
+            edit__isnull=True, status=MediaStatus.READY, kind=MediaKind.PHOTO
+        ).order_by("sort_order", "id"),
+        to_attr="public_photos",
+    )
+
+
+class _Named(Protocol):
+    name_en: str
+    name_ta: str
+
+
+def place_name(place: _Named | None, language: str) -> str:
+    """Place names follow the user's language."""
+    if place is None:
+        return ""
+    return place.name_en if language == "en" else place.name_ta
+
+
+def card(listing: Listing, user: User, favourites: set[int]) -> CardOut:
+    photos = [p for p in (photo_out(m) for m in getattr(listing, "public_photos", [])) if p]
+    distance = getattr(listing, "distance_m", None)
+    return CardOut(
+        id=listing.pk,
+        animal_type_id=listing.animal_type_id,
+        breed_id=listing.breed_id,
+        sex=listing.sex,
+        age_months=listing.age_months,
+        milk_litres_per_day=listing.milk_litres_per_day,
+        price_paise=listing.price_paise,
+        village=place_name(listing.village, user.language),
+        taluk=place_name(listing.taluk, user.language),
+        district=place_name(listing.district, user.language),
+        approx_point=approx_point(listing.latitude, listing.longitude),
+        distance_km=max(1, round(distance / 1000)) if distance is not None else None,
+        photo=photos[0] if photos else None,
+        is_own=listing.seller_id == user.pk,
+        is_favourite=listing.pk in favourites,
+    )
+
+
+def _decode(cursor: str) -> dict[str, object]:
+    try:
+        value = json.loads(base64.urlsafe_b64decode(cursor.encode()).decode())
+    except (ValueError, binascii.Error, UnicodeDecodeError) as exc:
+        raise ApiError(400, "invalid_cursor", "The page link is not valid") from exc
+    if not isinstance(value, dict):
+        raise ApiError(400, "invalid_cursor", "The page link is not valid")
+    return value
+
+
+def _encode(value: dict[str, object]) -> str:
+    return base64.urlsafe_b64encode(json.dumps(value, separators=(",", ":")).encode()).decode()
+
+
+def live_listings() -> QuerySet[Listing]:
+    return Listing.objects.filter(status=ListingStatus.LIVE).select_related("village", "taluk", "district")
+
+
+def search(user: User, f: Filters) -> tuple[list[CardOut], str | None]:
+    if f.by_distance and f.by_place:
+        raise ApiError(400, "filter_conflict", "Filter by place or by distance, not both")
+    rows = live_listings().prefetch_related(public_photos_prefetch())
+    for field in ("state_id", "district_id", "taluk_id", "village_id", "animal_type_id", "breed_id"):
+        value = getattr(f, field)
+        if value is not None:
+            rows = rows.filter(**{field: value})
+    if f.sex:
+        rows = rows.filter(sex=f.sex)
+    if f.min_price_paise is not None:
+        rows = rows.filter(price_paise__gte=f.min_price_paise)
+    if f.max_price_paise is not None:
+        rows = rows.filter(price_paise__lte=f.max_price_paise)
+
+    cursor = _decode(f.cursor) if f.cursor else {}
+    page: list[Listing]
+    if f.by_distance:
+        if f.latitude is None or f.longitude is None or f.radius_km not in RADII_KM:
+            raise ApiError(
+                400, "invalid_distance", "Give latitude, longitude and a radius of 10, 25, 50 or 100 km"
+            )
+        if not (-90 <= f.latitude <= 90 and -180 <= f.longitude <= 180):
+            raise ApiError(400, "invalid_distance", "The location is not valid")
+        point = "ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography"
+        params = [f.longitude, f.latitude]
+        rows = (
+            rows.annotate(distance_m=RawSQL(f"ST_Distance(listings.location, {point})", params))  # noqa: S611
+            .filter(
+                RawSQL(  # noqa: S611 (values are bound parameters)
+                    f"ST_DWithin(listings.location, {point}, %s)",
+                    [*params, f.radius_km * 1000],
+                    output_field=BooleanField(),
+                )
+            )
+            .order_by("distance_m", "-id")
+        )
+        offset = cursor.get("offset", 0)
+        if not isinstance(offset, int) or not 0 <= offset <= MAX_DISTANCE_OFFSET:
+            raise ApiError(400, "invalid_cursor", "The page link is not valid")
+        page = list[Listing](rows[offset : offset + PAGE_SIZE + 1])
+        next_cursor = _encode({"offset": offset + PAGE_SIZE}) if len(page) > PAGE_SIZE else None
+    else:
+        # Newest first: the post that went live most recently has the latest expiry.
+        rows = rows.order_by("-expires_at", "-id")
+        if cursor:
+            after_expiry, after_id = cursor.get("e"), cursor.get("i")
+            if not isinstance(after_expiry, str) or not isinstance(after_id, int):
+                raise ApiError(400, "invalid_cursor", "The page link is not valid")
+            from django.db.models import Q
+            from django.utils.dateparse import parse_datetime
+
+            moment = parse_datetime(after_expiry)
+            if moment is None:
+                raise ApiError(400, "invalid_cursor", "The page link is not valid")
+            rows = rows.filter(Q(expires_at__lt=moment) | Q(expires_at=moment, id__lt=after_id))
+        page = list[Listing](rows[: PAGE_SIZE + 1])
+        last = page[PAGE_SIZE - 1] if len(page) > PAGE_SIZE else None
+        next_cursor = (
+            _encode({"e": last.expires_at.isoformat(), "i": last.pk}) if last and last.expires_at else None
+        )
+
+    page = page[:PAGE_SIZE]
+    favourites = set(
+        Favourite.objects.filter(user=user, listing_id__in=[p.pk for p in page]).values_list(
+            "listing_id", flat=True
+        )
+    )
+    return [card(listing, user, favourites) for listing in page], next_cursor

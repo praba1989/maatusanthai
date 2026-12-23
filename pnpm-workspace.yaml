@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+
+# React Native needs a flat node_modules layout in a monorepo.
+# Packages install into the root node_modules; the Android build points there.
+nodeLinker: hoisted
+
+# One React for the whole repo. React Native pins an exact version; the admin panel follows it.
+overrides:
+  react: 19.3.0
+  react-dom: 19.3.0
+  react-test-renderer: 19.3.0

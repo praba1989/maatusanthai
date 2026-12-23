@@ -1,0 +1,38 @@
+node_modules/
+dist/
+build/
+coverage/
+.turbo/
+*.log
+.DS_Store
+
+# Environment: real values never go in git
+.env
+.env.*
+!.env.example
+
+# React Native (android/ and ios/ are source code and stay in git)
+apps/mobile/android/app/build/
+apps/mobile/android/build/
+apps/mobile/android/.gradle/
+apps/mobile/android/local.properties
+apps/mobile/ios/Pods/
+apps/mobile/ios/build/
+*.keystore
+!debug.keystore
+*.jks
+google-services.json
+GoogleService-Info.plist
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+celerybeat-schedule*
+
+# Server settings for deploy/docker-compose.yml
+deploy/app.env
+deploy/secrets/

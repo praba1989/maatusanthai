@@ -1,0 +1,75 @@
+export type MediaKind = 'photo' | 'video' | 'document';
+export type MediaState = 'waiting' | 'uploading' | 'uploaded' | 'failed';
+
+export interface DraftMedia {
+  localId: string;
+  kind: MediaKind;
+  path: string; // in the app's own folder
+  contentType: string;
+  size: number;
+  serverId: number | null;
+  state: MediaState;
+  progress: number; // 0 to 1
+  error: string | null;
+}
+
+export interface DraftPlace {
+  stateId: number;
+  districtId: number;
+  talukId: number;
+  villageId: number;
+  label: string;
+}
+
+export interface Draft {
+  localId: string;
+  serverId: number | null;
+  animalTypeId: number | null;
+  breedId: number | null;
+  sex: 'female' | 'male' | '';
+  ageYears: string;
+  ageMonths: string;
+  milk: string;
+  price: string;
+  description: string;
+  place: DraftPlace | null;
+  point: { latitude: number; longitude: number } | null;
+  media: DraftMedia[];
+  step: number;
+  /** The values the server already has, so only changes are sent. */
+  synced: Record<string, string | number | null>;
+  syncError: string | null;
+  updatedAt: string;
+}
+
+export function emptyDraft(localId: string): Draft {
+  return {
+    localId,
+    serverId: null,
+    animalTypeId: null,
+    breedId: null,
+    sex: '',
+    ageYears: '',
+    ageMonths: '',
+    milk: '',
+    price: '',
+    description: '',
+    place: null,
+    point: null,
+    media: [],
+    step: 1,
+    synced: {},
+    syncError: null,
+    updatedAt: new Date().toISOString(),
+  };
+}
+
+export function isDraftList(value: unknown): value is Draft[] {
+  return (
+    Array.isArray(value) &&
+    value.every(
+      (d: unknown) =>
+        typeof d === 'object' && d !== null && 'localId' in d && typeof d.localId === 'string' && 'media' in d && Array.isArray(d.media),
+    )
+  );
+}

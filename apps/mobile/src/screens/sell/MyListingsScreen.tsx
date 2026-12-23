@@ -1,0 +1,191 @@
+import { formatRupees, theme } from '@maatusanthai/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { FlatList, Image, RefreshControl, StyleSheet, Text, View } from 'react-native';
+
+import { AnimalIcon } from '../../components/AnimalIcon';
+import { Button } from '../../components/Button';
+import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
+import { StatusChip } from '../../components/StatusChip';
+import { useDrafts } from '../../drafts/DraftsProvider';
+import { draftFromListing } from '../../drafts/fromListing';
+import type { Draft } from '../../drafts/types';
+import { fill, useI18n } from '../../i18n';
+import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
+import { useMasterData } from '../../lib/masterData';
+import { text } from '../../styles';
+
+type Listing = Schemas['OwnListingOut'];
+type Row = { kind: 'local'; draft: Draft } | { kind: 'server'; listing: Listing };
+
+interface Props {
+  onOpenDraft: (localId: string) => void;
+  onOpenPlans: () => void;
+  onOpenEnquiries: () => void;
+}
+
+export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: Props) {
+  const { app, t } = useI18n();
+  const master = useMasterData();
+  const client = useQueryClient();
+  const { drafts, create, update } = useDrafts();
+  const [confirm, setConfirm] = useState<{ message: string; action: () => void } | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const listings = useQuery({ queryKey: ['my-listings'], queryFn: () => unwrap(api.GET('/me/listings', { params: { query: {} } })) });
+  const plans = useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/products', { params: { query: {} } })) });
+
+  const refresh = () => {
+    void client.invalidateQueries({ queryKey: ['my-listings'] });
+    void client.invalidateQueries({ queryKey: ['products'] });
+  };
+  const act = useMutation({
+    mutationFn: async ({ id, action }: { id: number; action: 'activate' | 'sold' }) => {
+      if (action === 'activate') return unwrap(api.POST('/listings/{listing_id}/activate', { params: { path: { listing_id: id } } }));
+      return unwrap(api.POST('/listings/{listing_id}/sold', { params: { path: { listing_id: id } } }));
+    },
+    onError: (failure) => {
+      if (failure instanceof ApiFailure && failure.code === 'no_posts_left') setNotice(app.sell.noPostsLeft);
+      else setNotice(failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : t.common.error);
+    },
+    onSuccess: () => setNotice(null),
+    onSettled: refresh,
+  });
+
+  function openEditor(listing: Listing) {
+    const existing = drafts.find((d) => d.serverId === listing.id);
+    if (existing) return onOpenDraft(existing.localId);
+    const fresh = create();
+    update(fresh.localId, () => draftFromListing(fresh.localId, listing));
+    onOpenDraft(fresh.localId);
+  }
+
+  function edit(listing: Listing) {
+    if (listing.status === 'live') setConfirm({ message: app.sell.editLiveConfirm, action: () => openEditor(listing) });
+    else openEditor(listing);
+  }
+
+  const serverIds = new Set((listings.data ?? []).map((l) => l.id));
+  const localOnly = drafts.filter((d) => d.serverId === null || !serverIds.has(d.serverId));
+  const rows: Row[] = [...localOnly.map((draft) => ({ kind: 'local' as const, draft })), ...(listings.data ?? []).map((listing) => ({ kind: 'server' as const, listing }))];
+  const paymentsOn = plans.data?.payments_on ?? false;
+  const postsLeft = plans.data?.posts_left ?? 0;
+
+  function renderServer(listing: Listing) {
+    const photo = listing.media.find((m) => m.kind === 'photo' && m.url && !m.pending_change);
+    const type = master.typeById(listing.animal_type_id);
+    const pendingEdit = listing.edit?.status === 'pending';
+    const rejectedEdit = listing.edit?.status === 'rejected';
+    const canActivate = listing.status === 'awaiting_plan' || listing.status === 'on_hold';
+    return (
+      <View style={styles.card}>
+        <View style={styles.row}>
+          {photo?.url ? <Image source={{ uri: photo.url }} style={styles.thumb} /> : <View style={[styles.thumb, styles.noPhoto]}><AnimalIcon code={type?.code ?? 'cow'} size={56} /></View>}
+          <View style={styles.info}>
+            <Text style={text('body', 'semibold')}>{master.breedName(listing.breed_id) ?? master.typeName(listing.animal_type_id)}</Text>
+            {listing.price_paise !== null && <Text style={text('body')}>{formatRupees(listing.price_paise)}</Text>}
+            <StatusChip status={listing.status} label={listing.status === 'draft' && listing.rejection_reason ? app.sell.rejected : undefined} />
+            {listing.days_left !== null && <Text style={[text('label'), styles.muted]}>{fill(app.sell.daysLeft, { days: listing.days_left })}</Text>}
+          </View>
+        </View>
+        {listing.status === 'draft' && listing.rejection_reason && (
+          <Text style={[text('body'), styles.reason]}>{fill(app.sell.reason, { reason: master.reasonText(listing.rejection_reason) })}{listing.rejection_note ? ` · ${listing.rejection_note}` : ''}</Text>
+        )}
+        {pendingEdit && <Text style={[text('label'), styles.muted]}>{app.sell.pendingChanges}</Text>}
+        {rejectedEdit && listing.edit && (
+          <Text style={[text('body'), styles.reason]}>{fill(app.sell.reason, { reason: master.reasonText(listing.edit.rejection_reason) })}</Text>
+        )}
+        <View style={styles.actions}>
+          {listing.status === 'draft' && <Button label={app.sell.fixAndResubmit} onPress={() => openEditor(listing)} />}
+          {canActivate && (
+            <>
+              <Button label={app.sell.activate} onPress={() => act.mutate({ id: listing.id, action: 'activate' })} loading={act.isPending} />
+              {paymentsOn && <Text style={[text('label'), styles.center]}>{fill(app.sell.activateCost, { left: postsLeft })}</Text>}
+            </>
+          )}
+          {(listing.status === 'live' || listing.status === 'on_hold' || listing.status === 'awaiting_plan') && !pendingEdit && (
+            <Button label={app.sell.edit} variant="secondary" onPress={() => edit(listing)} />
+          )}
+          {(listing.status === 'live' || listing.status === 'on_hold') && (
+            <Button label={app.sell.markSold} variant="secondary" onPress={() => setConfirm({ message: app.sell.markSoldConfirm, action: () => act.mutate({ id: listing.id, action: 'sold' }) })} />
+          )}
+        </View>
+      </View>
+    );
+  }
+
+  function renderLocal(draft: Draft) {
+    const type = master.typeById(draft.animalTypeId);
+    return (
+      <View style={styles.card}>
+        <View style={styles.row}>
+          <View style={[styles.thumb, styles.noPhoto]}><AnimalIcon code={type?.code ?? 'cow'} size={56} /></View>
+          <View style={styles.info}>
+            <Text style={text('body', 'semibold')}>{type ? master.typeName(type.id) : app.sell.addAnimal}</Text>
+            <StatusChip status="draft" />
+            <Text style={[text('label'), styles.muted]}>{app.sell.draftSaved}</Text>
+          </View>
+        </View>
+        <Button label={app.continue} onPress={() => onOpenDraft(draft.localId)} />
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.screen}>
+      <OfflineBanner />
+      {notice && (
+        <View style={styles.notice} accessibilityRole="alert">
+          <Text style={text('body')}>{notice}</Text>
+          {paymentsOn && <Button label={app.sell.buyPlan} variant="secondary" onPress={onOpenPlans} />}
+        </View>
+      )}
+      {listings.isPending && localOnly.length === 0 ? (
+        <Loading />
+      ) : listings.isError && localOnly.length === 0 ? (
+        <ErrorState error={listings.error} onRetry={() => void listings.refetch()} />
+      ) : rows.length === 0 ? (
+        <Empty message={app.sell.emptyTitle} action={app.sell.addAnimal} onAction={() => onOpenDraft(create().localId)} />
+      ) : (
+        <FlatList
+          data={rows}
+          keyExtractor={(row) => (row.kind === 'local' ? `l-${row.draft.localId}` : `s-${row.listing.id}`)}
+          renderItem={({ item }) => (item.kind === 'local' ? renderLocal(item.draft) : renderServer(item.listing))}
+          contentContainerStyle={styles.list}
+          refreshControl={<RefreshControl refreshing={listings.isFetching} onRefresh={refresh} />}
+          ListHeaderComponent={
+            <View style={styles.header}>
+              <Button label={app.sell.addAnimal} onPress={() => onOpenDraft(create().localId)} testID="add-animal" />
+              <Button label={app.sell.enquiries} variant="secondary" onPress={onOpenEnquiries} />
+            </View>
+          }
+        />
+      )}
+      <ConfirmDialog
+        visible={confirm !== null}
+        message={confirm?.message ?? ''}
+        onYes={() => {
+          confirm?.action();
+          setConfirm(null);
+        }}
+        onNo={() => setConfirm(null)}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.color.background },
+  list: { padding: theme.space[3], gap: theme.space[3] },
+  header: { gap: theme.space[2] },
+  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.color.border, padding: theme.space[3], gap: theme.space[2] },
+  row: { flexDirection: 'row', gap: theme.space[3] },
+  thumb: { width: 96, height: 72, borderRadius: theme.radius.field, backgroundColor: theme.color.primaryTint },
+  noPhoto: { alignItems: 'center', justifyContent: 'center' },
+  info: { flex: 1, gap: theme.space[1] },
+  muted: { color: theme.color.textMuted },
+  reason: { color: theme.color.danger },
+  actions: { gap: theme.space[2] },
+  center: { textAlign: 'center' },
+  notice: { backgroundColor: theme.color.dangerTint, padding: theme.space[3], gap: theme.space[2] },
+});

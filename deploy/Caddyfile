@@ -1,0 +1,33 @@
+# Caddy gets and renews HTTPS certificates by itself. Domains come from deploy/.env.
+{
+	email {$ACME_EMAIL}
+}
+
+{$API_DOMAIN} {
+	encode gzip
+	# Files go straight to storage with signed links, never through the API.
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy api:8000
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		-Server
+	}
+}
+
+{$ADMIN_DOMAIN} {
+	encode gzip
+	root * /srv/admin
+	try_files {path} /index.html
+	file_server
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Content-Security-Policy "default-src 'self'; img-src 'self' https: data:; media-src https:; connect-src 'self' https://{$API_DOMAIN}; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'"
+		-Server
+	}
+}

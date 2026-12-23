@@ -1,0 +1,4 @@
+"NSCameraUsageDescription" = "Take photos and videos of the animal you want to sell.";
+"NSLocationWhenInUseUsageDescription" = "Find animals near you and set where your animal is.";
+"NSMicrophoneUsageDescription" = "Record sound with the video of your animal.";
+"NSPhotoLibraryUsageDescription" = "Choose photos and videos of the animal you want to sell.";

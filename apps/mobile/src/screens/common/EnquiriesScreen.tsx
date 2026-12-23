@@ -1,0 +1,115 @@
+import { theme } from '@maatusanthai/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React, { useState } from 'react';
+import { FlatList, Linking, RefreshControl, StyleSheet, Text, View } from 'react-native';
+
+import { Button } from '../../components/Button';
+import { ChipGroup } from '../../components/ChipGroup';
+import { ScreenHeader } from '../../components/ScreenHeader';
+import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
+import { fill, useI18n } from '../../i18n';
+import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
+import { useMasterData } from '../../lib/masterData';
+import { text } from '../../styles';
+
+type Enquiry = Schemas['EnquiryOut'];
+type Role = 'seller' | 'buyer';
+
+/** Opens the place in Google Maps (or any maps app). Only called after the seller accepted. */
+export function mapsUrl(latitude: string, longitude: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`;
+}
+
+export function EnquiriesScreen({ initialRole = 'seller', onBack, onOpenListing }: { initialRole?: Role; onBack: () => void; onOpenListing: (id: number) => void }) {
+  const { app, t } = useI18n();
+  const master = useMasterData();
+  const client = useQueryClient();
+  const [role, setRole] = useState<Role>(initialRole);
+  const [message, setMessage] = useState<string | null>(null);
+  const list = useQuery({ queryKey: ['enquiries', role], queryFn: () => unwrap(api.GET('/me/enquiries', { params: { query: { role } } })) });
+  const errorText = (failure: unknown) => (failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : t.common.error);
+
+  const decide = useMutation({
+    mutationFn: ({ id, accept }: { id: number; accept: boolean }) =>
+      accept
+        ? unwrap(api.POST('/enquiries/{enquiry_id}/accept', { params: { path: { enquiry_id: id } } }))
+        : unwrap(api.POST('/enquiries/{enquiry_id}/decline', { params: { path: { enquiry_id: id } } })),
+    onError: (failure) => setMessage(errorText(failure)),
+    onSettled: () => void client.invalidateQueries({ queryKey: ['enquiries'] }),
+  });
+
+  async function openMap(id: number) {
+    try {
+      const place = await unwrap(api.GET('/enquiries/{enquiry_id}/location', { params: { path: { enquiry_id: id } } }));
+      await Linking.openURL(mapsUrl(place.latitude, place.longitude));
+    } catch (failure) {
+      setMessage(errorText(failure));
+    }
+  }
+
+  function line(e: Enquiry): string {
+    if (e.role === 'buyer') return master.typeName(e.animal_type_id);
+    const name = e.other_name || '—';
+    if (e.kind === 'visit') return fill(app.enquiries.visit, { name });
+    if (e.kind === 'whatsapp') return fill(app.enquiries.whatsapp, { name });
+    return fill(app.enquiries.call, { name });
+  }
+
+  const statusText: Record<string, string> = { pending: app.enquiries.pending, accepted: app.enquiries.accepted, declined: app.enquiries.declined, expired: app.enquiries.expired };
+
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader title={app.enquiries.title} onBack={onBack} />
+      <OfflineBanner />
+      <View style={styles.tabs}>
+        <ChipGroup options={[{ value: 'seller' as const, label: app.enquiries.asSeller }, { value: 'buyer' as const, label: app.enquiries.asBuyer }]} value={role} onChange={setRole} />
+      </View>
+      {message && (
+        <Text style={[text('body'), styles.message]} accessibilityRole="alert">
+          {message}
+        </Text>
+      )}
+      {list.isPending ? (
+        <Loading />
+      ) : list.isError ? (
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+      ) : list.data.items.length === 0 ? (
+        <Empty message={app.enquiries.empty} />
+      ) : (
+        <FlatList
+          data={list.data.items}
+          keyExtractor={(e) => String(e.id)}
+          contentContainerStyle={styles.list}
+          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+          renderItem={({ item: e }) => (
+            <View style={styles.card}>
+              <Text style={text('body', 'semibold')}>{line(e)}</Text>
+              {e.other_village && <Text style={[text('label'), styles.muted]}>{e.other_village}</Text>}
+              <Text style={[text('label'), styles.muted]}>{new Date(e.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</Text>
+              {e.kind === 'visit' && e.visit_status && <Text style={text('label', 'semibold')}>{statusText[e.visit_status] ?? e.visit_status}</Text>}
+              {e.role === 'seller' && e.kind === 'visit' && e.visit_status === 'pending' && (
+                <View style={styles.row}>
+                  <Button label={app.enquiries.decline} variant="secondary" onPress={() => decide.mutate({ id: e.id, accept: false })} style={styles.flex} />
+                  <Button label={app.enquiries.accept} onPress={() => decide.mutate({ id: e.id, accept: true })} style={styles.flex} />
+                </View>
+              )}
+              {e.role === 'buyer' && e.kind === 'visit' && e.visit_status === 'accepted' && <Button label={app.enquiries.openMap} onPress={() => void openMap(e.id)} />}
+              {e.role === 'buyer' && <Button label={app.seeAll} variant="secondary" onPress={() => onOpenListing(e.listing_id)} />}
+            </View>
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.color.background },
+  tabs: { padding: theme.space[3] },
+  list: { padding: theme.space[3], gap: theme.space[3] },
+  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.color.border, padding: theme.space[3], gap: theme.space[1] },
+  row: { flexDirection: 'row', gap: theme.space[2], marginTop: theme.space[2] },
+  flex: { flex: 1 },
+  muted: { color: theme.color.textMuted },
+  message: { padding: theme.space[3] },
+});

@@ -1,0 +1,156 @@
+# MaatuSanthai runbook: staging on Linode
+
+Everything runs on one Linode server with Docker: Postgres with PostGIS, Redis, the API,
+the Celery worker and beat, and Caddy, which serves the admin panel and gives HTTPS.
+Files live in Cloudflare R2. Nothing in this file has been run on a server yet.
+
+**Keys never go in git, a chat or a prompt.** You type them into files on the server yourself.
+
+## 1. What you need first
+
+| Item | Where |
+| --- | --- |
+| A Linode server, Ubuntu 24.04 LTS, at least 4 GB RAM, Chennai region | Linode Cloud Manager |
+| Two buckets per environment, for example `ms-staging-public` and `ms-staging-private` | Cloudflare → R2 → Create bucket, location Asia-Pacific |
+| One API token, *Object Read & Write*, limited to those two buckets | R2 → Manage API Tokens |
+| A domain for photos, for example `media.staging.example.in`, managed in the same Cloudflare account | Public bucket → Settings → Custom Domains |
+| Two DNS names pointing at the server's IP, for example `api.staging.example.in` and `admin.staging.example.in` | Your domain's DNS (A records) |
+
+Public access: connect the media domain to the **public** bucket only, and leave the `r2.dev` address off on
+staging and production (Cloudflare offers it for development only). The private bucket must have no
+public address at all: it holds originals, health papers and database backups.
+R2 does not support object ACLs or bucket policies, so do not run `manage.py storage_policy`; that command is
+only for other S3 providers. Source: Cloudflare R2 documentation, "S3 API compatibility" and "Public buckets".
+
+## 2. Prepare the server (once)
+
+Log in as root once, create a user, and turn on the firewall:
+
+```bash
+adduser deploy && usermod -aG sudo deploy        # a normal user for daily work
+rsync --archive --chown=deploy:deploy ~/.ssh /home/deploy   # same SSH key for the new user
+ufw allow OpenSSH && ufw allow 80 && ufw allow 443 && ufw enable   # only SSH and web are open
+```
+
+Then, as `deploy`, install Docker from Docker's own repository (https://docs.docker.com/engine/install/ubuntu/)
+and let the user run it: `sudo usermod -aG docker deploy`, then log out and in again.
+
+Turn on automatic security updates: `sudo apt install unattended-upgrades`.
+
+## 3. Get the code and write the settings
+
+```bash
+git clone <your repository URL> maatusanthai && cd maatusanthai
+cp deploy/.env.example deploy/.env           # domains, database user/password, ACME email
+cp deploy/app.env.example deploy/app.env     # the app settings
+chmod 600 deploy/.env deploy/app.env         # only you can read them
+nano deploy/.env deploy/app.env              # type the values here, on the server
+```
+
+Values to fill in `deploy/app.env`:
+
+| Variable | Value |
+| --- | --- |
+| `NODE_ENV` | `staging` (later `production`) |
+| `DJANGO_SECRET_KEY`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `PHONE_HASH_KEY` | Each a new random value: `openssl rand -base64 48` |
+| `ALLOWED_HOSTS` | the API domain |
+| `CORS_ORIGINS` | `https://` + the admin domain |
+| `DATABASE_URL` | `postgres://USER:PASSWORD@postgres:5432/DB`, same values as `deploy/.env` |
+| `REDIS_URL` | `redis://redis:6379/0` |
+| `S3_ENDPOINT` | `https://<account ID>.r2.cloudflarestorage.com`, without the bucket name |
+| `S3_REGION` | `auto` |
+| `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY` | *Access Key ID* (32 characters) and *Secret Access Key* (64 characters), shown once. Not the *Token value* (`cfat_…`) |
+| `S3_BUCKET_PUBLIC`, `S3_BUCKET_PRIVATE` | the two bucket names |
+| `S3_FORCE_PATH_STYLE` | `true` |
+| `S3_PUBLIC_OBJECT_ACL` | `false` (R2 has no object ACLs) |
+| `MEDIA_PUBLIC_BASE_URL` | `https://` + the media domain of the public bucket |
+| `OTP_PROVIDER` | `dev` on staging only; never in production (the API refuses it there) |
+| `PUSH_PROVIDER`, `PAYMENT_PROVIDER` | `fake` until Firebase and Play are set up |
+| `ALERT_WEBHOOK_URL` | optional chat webhook for error alerts |
+
+The Firebase and Play service-account JSON files go in `deploy/secrets/` (ignored by git); point
+`FCM_SERVICE_ACCOUNT_FILE` and `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE` at `/run/secrets/...` and add a
+read-only volume for that folder to the `x-app` block when you get there.
+
+## 4. First deploy
+
+```bash
+deploy/deploy.sh                       # builds images, migrates, starts everything, waits for /health
+C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
+$C exec api python manage.py seed                       # animal types, breeds, plans, sample places
+$C exec api python manage.py create_super_admin         # asks for the email and password
+$C exec api python manage.py check_storage              # must say "Storage is correct"
+```
+
+`check_storage` uploads a test file and proves that a private file does **not** open with a plain link,
+that a signed link works, and that published files open. Run it after every storage change.
+
+Caddy gets the HTTPS certificates by itself on first start; the DNS names must already point at the server.
+
+## 5. Daily work
+
+| Task | Command (from the repository folder) |
+| --- | --- |
+| Deploy the latest `main` | `deploy/deploy.sh` |
+| Deploy a specific commit | `deploy/deploy.sh <commit>` |
+| Go back to the previous release | `deploy/rollback.sh` |
+| See what runs | `$C ps` |
+| Follow logs | `$C logs -f api worker` (logs rotate at 5 × 20 MB per service) |
+| Open a Django shell | `$C exec api python manage.py shell` |
+
+`deploy.sh` takes a database backup before running migrations. Our migrations only add tables and
+columns, so a rollback can run the older code against the newer database. If a migration ever
+damages data, restore the backup taken just before it (section 7).
+
+## 6. Backups
+
+Add a daily cron job for `deploy` (`crontab -e`), at 02:30 India time (21:00 UTC):
+
+```cron
+0 21 * * * cd /home/deploy/maatusanthai && docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec -T api python manage.py backup_database >> /home/deploy/backup.log 2>&1
+```
+
+Backups are `pg_dump` files in the **private** bucket under `backups/db/`, kept 30 days. They are
+never in the public bucket. For a second copy, copy the folder to
+another storage account now and then.
+
+## 7. Restore
+
+Practise this once a month, and always before trusting backups.
+
+```bash
+# 1. Make an empty database next to the live one
+$C exec postgres psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "CREATE DATABASE restore_drill"
+$C exec postgres psql -U "$POSTGRES_USER" -d restore_drill -c "CREATE EXTENSION postgis"
+# 2. Restore the latest backup into it (the command refuses the live database)
+$C exec api python manage.py restore_database --target-url "postgres://USER:PASSWORD@postgres:5432/restore_drill"
+# 3. Compare a few counts with the live database
+$C exec postgres psql -U "$POSTGRES_USER" -d restore_drill -c "select count(*) from listings"
+```
+
+To really replace the live data: stop `api worker beat`, restore into a new database, change the
+database name in `DATABASE_URL`, and start them again. This was tested locally on 2026-12-23:
+backup to the private bucket and restore into `restore_drill` gave identical counts.
+
+## 8. Alerts and uptime
+
+* **Errors**: set `ALERT_WEBHOOK_URL`. Each logger sends at most one message a minute, with only the
+  logger name and the error type: never the log text, so no phone number or place leaves the server.
+* **Uptime**: add a free external monitor (for example UptimeRobot or Better Stack free plan) that
+  calls `https://<api domain>/health` every 5 minutes and alerts you by email. `/health` checks the
+  database, Redis and storage. This is an outside account, so you choose and create it.
+* **Disk**: `df -h` weekly; Docker images pile up, clean with `docker image prune -a --filter "until=720h"`.
+
+## 9. Moving to production
+
+Repeat this file with a new server, new buckets, a new access key and new random secrets.
+Never share keys or buckets between staging and production. Set `NODE_ENV=production`,
+choose the real SMS provider for OTP, and keep `ALLOW_REAL_PURCHASES=false` until the business
+decides to take payments (PLAN.md section 8).
+
+## 10. Phase 8 checks still to do on the server
+
+- [ ] Upload, processing, approval and viewing work with Cloudflare R2 storage (post an animal from the app, approve it in the panel, open it as a buyer)
+- [ ] `check_storage` passes on the staging buckets: health papers cannot be opened with a plain link
+- [ ] A backup restored on the server into `restore_drill`
+- [ ] `git log -p | grep -iE "secret|password|key="` and the built APK show no keys (`unzip -p app-release.apk | strings | grep -i ...`). The Maps key is meant to be in the APK; restrict it to the app's package and signing certificate in Google Cloud.

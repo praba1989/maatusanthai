@@ -1,0 +1,73 @@
+import { theme } from '@maatusanthai/shared';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import React from 'react';
+import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+
+import { Button } from '../../components/Button';
+import { ScreenHeader } from '../../components/ScreenHeader';
+import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
+import { useI18n } from '../../i18n';
+import { api, unwrap, type Schemas } from '../../lib/api';
+import { destinationFor, type Destination } from '../../lib/routing';
+import { text } from '../../styles';
+
+type Note = Schemas['NotificationOut'];
+
+export function NotificationsScreen({ onBack, onGo, onSettings }: { onBack: () => void; onGo: (to: Destination) => void; onSettings: () => void }) {
+  const { app } = useI18n();
+  const client = useQueryClient();
+  const list = useQuery({ queryKey: ['notifications'], queryFn: () => unwrap(api.GET('/me/notifications', { params: { query: {} } })) });
+  const markRead = useMutation({
+    mutationFn: (ids: number[]) => unwrap(api.POST('/me/notifications/read', { body: { ids } })),
+    onSettled: () => void client.invalidateQueries({ queryKey: ['notifications'] }),
+  });
+
+  function open(note: Note) {
+    if (!note.read) markRead.mutate([note.id]);
+    onGo(destinationFor(note.data));
+  }
+
+  const unread = list.data?.items.filter((n) => !n.read).map((n) => n.id) ?? [];
+
+  return (
+    <View style={styles.screen}>
+      <ScreenHeader title={app.notifications.title} onBack={onBack} />
+      <OfflineBanner />
+      <View style={styles.bar}>
+        <Button label={app.notifications.settings} variant="secondary" onPress={onSettings} style={styles.flex} />
+        {unread.length > 0 && <Button label={app.notifications.markAllRead} variant="secondary" onPress={() => markRead.mutate(unread)} style={styles.flex} />}
+      </View>
+      {list.isPending ? (
+        <Loading />
+      ) : list.isError ? (
+        <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+      ) : list.data.items.length === 0 ? (
+        <Empty message={app.notifications.empty} />
+      ) : (
+        <FlatList
+          data={list.data.items}
+          keyExtractor={(n) => String(n.id)}
+          contentContainerStyle={styles.list}
+          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+          renderItem={({ item }) => (
+            <Pressable accessibilityRole="button" onPress={() => open(item)} style={[styles.card, !item.read && styles.unread]}>
+              <Text style={text('body', item.read ? 'regular' : 'semibold')}>{item.title}</Text>
+              <Text style={text('body')}>{item.body}</Text>
+              <Text style={[text('label'), styles.muted]}>{new Date(item.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</Text>
+            </Pressable>
+          )}
+        />
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: theme.color.background },
+  bar: { flexDirection: 'row', gap: theme.space[2], padding: theme.space[3] },
+  flex: { flex: 1 },
+  list: { padding: theme.space[3], gap: theme.space[2] },
+  card: { minHeight: theme.touchTarget, backgroundColor: theme.color.surface, borderRadius: theme.radius.card, padding: theme.space[3], gap: theme.space[1], borderWidth: 1, borderColor: theme.color.border },
+  unread: { borderLeftWidth: 4, borderLeftColor: theme.color.primary },
+  muted: { color: theme.color.textMuted },
+});

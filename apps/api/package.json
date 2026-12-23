@@ -1,0 +1,15 @@
+{
+  "name": "@maatusanthai/api",
+  "private": true,
+  "description": "Django + Django Bolt API and Celery worker. Python tasks run through uv.",
+  "scripts": {
+    "dev": "uv run python manage.py runbolt --dev --port ${API_PORT:-3000}",
+    "worker": "uv run celery -A config worker --beat --loglevel INFO",
+    "setup:dev": "uv run python manage.py migrate && uv run python manage.py seed && uv run python manage.py ensure_buckets",
+    "typecheck": "uv run mypy .",
+    "lint": "uv run ruff check . && uv run ruff format --check .",
+    "format": "uv run ruff format . && uv run ruff check --fix .",
+    "test": "uv run pytest",
+    "openapi": "uv run python manage.py export_openapi ../../packages/shared/api/openapi.json && pnpm --filter @maatusanthai/shared gen:api"
+  }
+}

@@ -1,0 +1,173 @@
+from decimal import Decimal
+from typing import Annotated, Literal
+
+import msgspec
+
+Name = Annotated[str, msgspec.Meta(min_length=1, max_length=120)]
+
+
+class DashboardOut(msgspec.Struct):
+    pending_posts: int
+    pending_edits: int
+    oldest_waiting_hours: float | None
+    live_posts: int
+    on_hold_posts: int
+    users: int
+    open_reports: int
+    payments_on: bool
+
+
+class QueueItem(msgspec.Struct):
+    listing_id: int
+    kind: Literal["new_post", "edit"]
+    animal_type: str
+    district: str
+    price_paise: int | None
+    thumbnail_url: str | None
+    waiting_hours: float
+    waiting_too_long: bool
+
+
+class AdminMedia(msgspec.Struct):
+    id: int
+    kind: str
+    status: str
+    url: str | None  # short-lived signed link
+    large_url: str | None
+    in_pending_edit: bool
+    marked_for_removal: bool
+
+
+class SellerHistory(msgspec.Struct):
+    user_id: int
+    name: str
+    phone_last4: str
+    account_type: str
+    member_since: str
+    posts_total: int
+    posts_live: int
+    posts_rejected: int
+    posts_removed: int
+    reports_against: int
+
+
+class HistoryRow(msgspec.Struct):
+    from_status: str
+    to_status: str
+    actor_type: str
+    note: str
+    at: str
+
+
+class AdminListingOut(msgspec.Struct):
+    id: int
+    status: str
+    animal_type: str
+    breed: str | None
+    sex: str
+    age_months: int | None
+    milk_litres_per_day: Decimal | None
+    price_paise: int | None
+    description: str
+    village: str | None
+    taluk: str | None
+    district: str | None
+    latitude: Decimal | None
+    longitude: Decimal | None
+    declaration_version: str
+    submitted_at: str | None
+    expires_at: str | None
+    media: list[AdminMedia]
+    pending_edit: dict[str, object] | None
+    seller: SellerHistory
+    history: list[HistoryRow]
+
+
+class ListingRow(msgspec.Struct):
+    id: int
+    status: str
+    animal_type: str
+    district: str | None
+    price_paise: int | None
+    seller_id: int
+    updated_at: str
+
+
+class ListingPage(msgspec.Struct):
+    items: list[ListingRow]
+    next_cursor: int | None
+
+
+class UserRow(msgspec.Struct):
+    id: int
+    name: str
+    phone_last4: str
+    account_type: str
+    district: str | None
+    posts: int
+    deleted: bool
+    created_at: str
+
+
+class UserPage(msgspec.Struct):
+    items: list[UserRow]
+    next_cursor: int | None
+
+
+class AnimalTypeIn(msgspec.Struct, forbid_unknown_fields=True, omit_defaults=True):
+    name_en: Name | None = None
+    name_ta: Name | None = None
+    active: bool | None = None
+    sort_order: int | None = None
+
+
+class BreedIn(msgspec.Struct, forbid_unknown_fields=True):
+    animal_type_id: int
+    code: Annotated[str, msgspec.Meta(pattern=r"^[a-z0-9_]{2,48}$")]
+    name_en: Name
+    name_ta: Name
+
+
+class BreedPatch(msgspec.Struct, forbid_unknown_fields=True, omit_defaults=True):
+    name_en: Name | None = None
+    name_ta: Name | None = None
+    active: bool | None = None
+    sort_order: int | None = None
+
+
+class ReasonIn(msgspec.Struct, forbid_unknown_fields=True):
+    code: Annotated[str, msgspec.Meta(pattern=r"^[a-z0-9_]{2,48}$")]
+    text_en: Annotated[str, msgspec.Meta(min_length=1, max_length=200)]
+    text_ta: Annotated[str, msgspec.Meta(min_length=1, max_length=200)]
+
+
+class ReasonPatch(msgspec.Struct, forbid_unknown_fields=True, omit_defaults=True):
+    text_en: Annotated[str, msgspec.Meta(min_length=1, max_length=200)] | None = None
+    text_ta: Annotated[str, msgspec.Meta(min_length=1, max_length=200)] | None = None
+    active: bool | None = None
+    sort_order: int | None = None
+
+
+class MasterItem(msgspec.Struct):
+    id: int
+    code: str
+    name_en: str
+    name_ta: str
+    active: bool
+    sort_order: int
+    parent_id: int | None = None
+
+
+class PlacePatch(msgspec.Struct, forbid_unknown_fields=True, omit_defaults=True):
+    name_en: Name | None = None
+    name_ta: Name | None = None
+    active: bool | None = None
+
+
+class AdminPlace(msgspec.Struct):
+    id: int
+    lgd_code: str
+    name_en: str
+    name_ta: str
+    active: bool
+    is_sample: bool

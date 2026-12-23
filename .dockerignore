@@ -1,0 +1,16 @@
+.git
+**/node_modules
+**/.venv
+**/dist
+**/__pycache__
+**/.mypy_cache
+**/.ruff_cache
+**/.pytest_cache
+.env
+.env.*
+!.env.example
+deploy/app.env
+deploy/.env
+deploy/secrets
+apps/mobile
+**/celerybeat-schedule*
