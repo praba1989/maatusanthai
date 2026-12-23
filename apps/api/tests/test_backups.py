@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 import pytest
 from django.conf import settings
 from django.core.management import CommandError, call_command
+from django.test import override_settings
 
 from core import backups
 
@@ -42,12 +43,15 @@ def _pg_dump_matches_server() -> bool:
     return int(out.split()[-1].split(".")[0]) >= server_major
 
 
+@pytest.mark.django_db
 def test_backup_uploads_to_the_private_bucket() -> None:
     from core.storage import s3_client
 
     if not _pg_dump_matches_server():
         pytest.skip("pg_dump is missing or older than the server here; the API image has the right one")
 
+    with override_settings(ENVIRONMENT="development"):
+        call_command("ensure_buckets", verbosity=0)
     key = backups.create_backup(settings.DATABASES_URL)
     try:
         assert key.startswith(backups.PREFIX)
