@@ -9,6 +9,7 @@ dependencies = [
     "django-bolt>=0.14.0",
     "google-auth>=2.63.7",
     "msgspec>=0.23.0",
+    "packaging>=26.4",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.3.10",
     "python-dotenv>=1.2.4",
