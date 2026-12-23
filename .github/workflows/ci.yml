@@ -1,9 +1,34 @@
 name: CI
 
+# Runs when website, admin panel, backend or shared code changes. It checks and builds; it does not deploy.
 on:
   push:
     branches: [main]
+    paths: &paths
+      - "apps/web/**"
+      - "apps/admin/**"
+      - "apps/api/**"
+      - "packages/**"
+      - "deploy/**"
+      - ".github/workflows/**"
+      - ".dockerignore"
+      - ".nvmrc"
+      - "eslint.config.mjs"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "turbo.json"
   pull_request:
+    paths: *paths
+  workflow_dispatch: # the "Run workflow" button on GitHub
+
+permissions:
+  contents: read
+
+# A newer push stops the older run of the same branch.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   checks:
@@ -59,6 +84,8 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version-file: .nvmrc
+          # pnpm is only available after `corepack enable` below, so its cache cannot be set up here.
+          package-manager-cache: false
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
 
@@ -69,3 +96,21 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm test
+      - run: pnpm build
+
+  images:
+    # The same images that deploy/deploy.sh builds on the server.
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: api
+            dockerfile: apps/api/Dockerfile
+          - name: web
+            dockerfile: apps/admin/Dockerfile
+    steps:
+      - uses: actions/checkout@v5
+      - name: Build the ${{ matrix.name }} image
+        run: docker build -f ${{ matrix.dockerfile }} --build-arg VITE_API_URL=https://api.example.test -t maatusanthai-${{ matrix.name }}:ci .
