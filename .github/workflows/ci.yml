@@ -75,7 +75,8 @@ jobs:
           printf '{"identities":[{"name":"ci","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' \
             "$S3_ACCESS_KEY_ID" "$S3_SECRET_ACCESS_KEY" > /tmp/s3.json
           docker run -d --name storage -p 8333:8333 -v /tmp/s3.json:/etc/s3.json:ro \
-            chrislusf/seaweedfs:latest server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/s3.json -volume.max=0
+            chrislusf/seaweedfs:latest server -dir=/data -s3 -s3.port=8333 -s3.config=/etc/s3.json \
+            -master.volumeSizeLimitMB=1024 -volume.max=0
           for i in $(seq 1 30); do curl -s -o /dev/null localhost:8333 && break; sleep 2; done
 
       - name: Enable PostGIS in the test database template
@@ -98,7 +99,15 @@ jobs:
 
       - run: pnpm typecheck
       - run: pnpm lint
-      - run: pnpm test
+      - name: Run pnpm test
+        shell: bash # with pipefail, so a failed test still fails this step
+        run: pnpm test 2>&1 | tee /tmp/test.log
+      - name: Show failed tests in the run summary
+        if: failure()
+        run: |
+          grep -E '(^|: )(FAILED|ERROR|E  ) ' /tmp/test.log | cut -c1-300 | tail -60 > /tmp/failed.txt || true
+          [ -s /tmp/failed.txt ] && echo "::error title=Failed tests::$(sed 's/%/%25/g' /tmp/failed.txt | awk '{printf "%s%%0A", $0}')"
+          exit 0
       - run: pnpm build
 
   images:
