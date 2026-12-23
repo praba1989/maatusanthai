@@ -1,0 +1,43 @@
+---
+import type { Language } from '@maatusanthai/shared';
+import { cardView } from '../lib/animals.ts';
+import type { AnimalType, Card } from '../lib/api.ts';
+import { path } from '../lib/urls.ts';
+import AnimalHead from './AnimalHead.astro';
+interface Props {
+  card: Card;
+  types: AnimalType[];
+  lang: Language;
+  eager?: boolean;
+  level?: 'h2' | 'h3';
+}
+const { card, types, lang, eager = false, level: Heading = 'h3' } = Astro.props;
+const view = cardView(card, types, lang);
+---
+
+<li class="card">
+  <div class="card-photo">
+    {
+      card.photo ? (
+        <img
+          src={card.photo.medium}
+          srcset={`${card.photo.small} 320w, ${card.photo.medium} 800w`}
+          sizes="(min-width: 1000px) 300px, (min-width: 620px) 45vw, 92vw"
+          width="800"
+          height="600"
+          alt=""
+          loading={eager ? 'eager' : 'lazy'}
+          decoding="async"
+        />
+      ) : (
+        <AnimalHead code={view.code} />
+      )
+    }
+    <p class="price-tag">{view.price}</p>
+  </div>
+  <div class="card-body">
+    <Heading class="card-name"><a href={path(lang, `animal/${card.id}`)}>{view.heading}</a></Heading>
+    <p>{view.facts.join(', ')}</p>
+    <p class="muted">{view.place}</p>
+  </div>
+</li>

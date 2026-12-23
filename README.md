@@ -6,6 +6,7 @@ Cattle marketplace for Tamil Nadu. Read `PLAN.md` (rules and phases) and `CLAUDE
 | --- | --- | --- |
 | API and job worker | `apps/api` | Django + Django Bolt, Celery, PostgreSQL/PostGIS, Redis |
 | Admin panel | `apps/admin` | React, Vite, React Router, TanStack Query |
+| Public website | `apps/web` | Astro (HTML pages, no browser scripts), reads live animals from the API |
 | Mobile app | `apps/mobile` | React Native CLI, React Navigation, TanStack Query |
 | Shared | `packages/shared` | Theme, Tamil and English text |
 
@@ -21,12 +22,13 @@ Cattle marketplace for Tamil Nadu. Read `PLAN.md` (rules and phases) and `CLAUDE
 ```sh
 cp .env.example .env        # then fill it in (a local .env already exists on this machine)
 pnpm setup                  # install, start Postgres/Redis/storage, migrate, create buckets
-pnpm dev                    # API :3000, worker, admin panel :5173
+pnpm dev                    # API :3000, worker, admin panel :5173, website :4321
 ```
 
 - API health: http://localhost:3000/health
 - API docs: http://localhost:3000/docs
 - Admin panel: http://localhost:5173
+- Website: http://localhost:4321 (Tamil) and http://localhost:4321/en/ (English)
 
 Create the first admin login (the password is typed at the prompt):
 

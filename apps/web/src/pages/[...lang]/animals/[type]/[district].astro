@@ -1,0 +1,17 @@
+---
+import AnimalList from '../../../../components/AnimalList.astro';
+import { isTypeCode } from '../../../../lib/animals.ts';
+import { getDistricts } from '../../../../lib/api.ts';
+import { loadList } from '../../../../lib/list.ts';
+import { langFrom, slug } from '../../../../lib/urls.ts';
+const lang = langFrom(Astro.params.lang);
+const { type, district } = Astro.params;
+const code = isTypeCode(type) ? type : undefined;
+if (!lang || (!code && type !== 'all')) return Astro.rewrite('/404/');
+const place = (await getDistricts()).find((d) => slug(d.name_en) === district);
+if (!place) return Astro.rewrite('/404/');
+const data = await loadList(Astro.url, code, place);
+Astro.response.headers.set('Cache-Control', 'public, max-age=60');
+---
+
+<AnimalList lang={lang} data={data} />

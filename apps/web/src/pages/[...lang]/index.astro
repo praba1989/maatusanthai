@@ -1,0 +1,114 @@
+---
+import { fill } from '@maatusanthai/shared';
+import AnimalCard from '../../components/AnimalCard.astro';
+import AnimalHead from '../../components/AnimalHead.astro';
+import AppLink from '../../components/AppLink.astro';
+import SearchForm from '../../components/SearchForm.astro';
+import { business } from '../../business.ts';
+import { text } from '../../i18n/index.ts';
+import Base from '../../layouts/Base.astro';
+import { typeCodes } from '../../lib/animals.ts';
+import { getAnimals, getDistricts, getGroups, getTypes } from '../../lib/api.ts';
+import { langFrom, path } from '../../lib/urls.ts';
+
+const lang = langFrom(Astro.params.lang);
+if (!lang) return Astro.rewrite('/404/');
+const t = text[lang];
+
+// The home page still works when the API is down; only the animals are missing.
+const [animals, types, groups, districts] = await Promise.allSettled([getAnimals(), getTypes(), getGroups(), getDistricts()]);
+const newest = animals.status === 'fulfilled' && types.status === 'fulfilled' ? (animals.value?.items ?? []).slice(0, 6) : null;
+const typeList = types.status === 'fulfilled' ? types.value : [];
+const counts = new Map<string, number>();
+if (groups.status === 'fulfilled') {
+  for (const g of groups.value) {
+    const code = typeList.find((x) => x.id === g.animal_type_id)?.code;
+    if (code) counts.set(code, (counts.get(code) ?? 0) + g.count);
+  }
+}
+Astro.response.headers.set('Cache-Control', newest ? 'public, max-age=60' : 'no-store');
+
+const site = new URL('/', Astro.site).href;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@graph': [
+    { '@type': 'WebSite', '@id': `${site}#website`, url: site, name: 'MaatuSanthai', alternateName: 'மாட்டுச் சந்தை', inLanguage: ['ta', 'en'] },
+    {
+      '@type': 'Organization',
+      '@id': `${site}#organization`,
+      name: business.legalName ?? 'MaatuSanthai',
+      url: site,
+      logo: new URL('/logo.png', Astro.site).href,
+      areaServed: { '@type': 'State', name: 'Tamil Nadu' },
+      ...(business.email ? { email: business.email } : {}),
+    },
+  ],
+};
+---
+
+<Base lang={lang} page="" title={t.home.title} description={t.home.description} jsonLd={jsonLd}>
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-text">
+        <h1>{t.home.headline}</h1>
+        <p>{t.home.intro}</p>
+        <SearchForm lang={lang} districts={districts.status === 'fulfilled' ? districts.value : []} />
+      </div>
+      <AnimalHead code="bull" class="hero-bull" />
+    </div>
+  </section>
+
+  <section class="wrap block">
+    <div class="block-head">
+      <h2>{t.home.newest}</h2>
+      {newest && newest.length > 0 && <a href={path(lang, 'animals')}>{t.home.seeAll}</a>}
+    </div>
+    {newest === null && <p class="note">{t.home.unavailable}</p>}
+    {newest?.length === 0 && <p class="note">{t.home.empty}</p>}
+    {
+      newest && newest.length > 0 && (
+        <ul class="cards">{newest.map((card) => <AnimalCard card={card} types={typeList} lang={lang} />)}</ul>
+      )
+    }
+  </section>
+
+  <section class="wrap block">
+    <h2>{t.home.byType}</h2>
+    <ul class="types">
+      {
+        typeCodes.map((code) => (
+          <li>
+            <a href={path(lang, `animals/${code}`)}>
+              <AnimalHead code={code} />
+              <span>
+                <strong>{t.types[code].many}</strong>
+                {groups.status === 'fulfilled' && (
+                  <span class="muted">{counts.get(code) ? fill(t.home.count, { count: counts.get(code) ?? 0 }) : t.home.countNone}</span>
+                )}
+              </span>
+            </a>
+          </li>
+        ))
+      }
+    </ul>
+  </section>
+
+  <section class="sell">
+    <div class="wrap sell-grid">
+      <div>
+        <h2>{t.home.sellTitle}</h2>
+        <p>{t.home.sellIntro}</p>
+        <AppLink lang={lang} />
+        <p><a href={path(lang, 'sell')}>{t.home.sellMore}</a></p>
+      </div>
+      <ol class="steps">{t.home.sellSteps.map((step) => <li>{step}</li>)}</ol>
+    </div>
+  </section>
+
+  <section class="wrap block">
+    <h2>{t.home.trustTitle}</h2>
+    <dl class="trust">
+      {t.home.trust.map((item) => <div><dt>{item.heading}</dt><dd>{item.body}</dd></div>)}
+    </dl>
+  </section>
+</Base>

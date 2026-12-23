@@ -1,0 +1,128 @@
+---
+import '@fontsource/mukta-malar/tamil-400.css';
+import '@fontsource/mukta-malar/tamil-700.css';
+import '@fontsource/mukta-malar/latin-400.css';
+import '@fontsource/mukta-malar/latin-700.css';
+import '@fontsource/mukta-malar/latin-ext-400.css';
+import '@fontsource/mukta-malar/latin-ext-700.css';
+import '../styles/global.css';
+import { theme, type Language } from '@maatusanthai/shared';
+import { text } from '../i18n/index.ts';
+import { typeCodes } from '../lib/animals.ts';
+import { path, safeJson } from '../lib/urls.ts';
+
+interface Props {
+  lang: Language;
+  title: string;
+  description: string;
+  /** Address without the language part, such as "animals/cow". */
+  page: string;
+  image?: string | undefined;
+  index?: boolean;
+  jsonLd?: object | undefined;
+  type?: 'website' | 'article' | 'product';
+}
+const { lang, title, description, page, image, index = true, jsonLd, type = 'website' } = Astro.props;
+const t = text[lang];
+const other: Language = lang === 'ta' ? 'en' : 'ta';
+const absolute = (value: string) => new URL(value, Astro.site).href;
+const fullTitle = title.includes(t.brand) ? title : `${title} | ${t.brand}`;
+const robots = index && __ALLOW_INDEXING__ ? 'index, follow, max-image-preview:large' : 'noindex, follow';
+const themeCss = `:root{${[
+  ...Object.entries(theme.color).map(([k, v]) => `--color-${k}:${v}`),
+  `--status-pending-bg:${theme.status.pending.bg}`,
+  `--status-pending-text:${theme.status.pending.text}`,
+  `--radius-field:${theme.radius.field}px`,
+  `--radius-card:${theme.radius.card}px`,
+  `--touch:${theme.touchTarget}px`,
+  `--font:'${theme.font.family}',system-ui,sans-serif`,
+].join(';')}}`;
+const here = path(lang, page);
+const nav = [
+  ['animals', t.nav.animals],
+  ['sell', t.nav.sell],
+  ['buy', t.nav.buy],
+  ['safety', t.nav.safety],
+] as const;
+---
+
+<!doctype html>
+<html lang={lang}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{fullTitle}</title>
+    <meta name="description" content={description} />
+    <meta name="robots" content={robots} />
+    <link rel="canonical" href={absolute(here)} />
+    <link rel="alternate" hreflang="ta" href={absolute(path('ta', page))} />
+    <link rel="alternate" hreflang="en" href={absolute(path('en', page))} />
+    <link rel="alternate" hreflang="x-default" href={absolute(path('ta', page))} />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <meta name="theme-color" content={theme.color.primary} />
+    <meta property="og:site_name" content={t.brand} />
+    <meta property="og:type" content={type === 'product' ? 'website' : type} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:url" content={absolute(here)} />
+    <meta property="og:locale" content={lang === 'ta' ? 'ta_IN' : 'en_IN'} />
+    <meta property="og:locale:alternate" content={lang === 'ta' ? 'en_IN' : 'ta_IN'} />
+    <meta property="og:image" content={image ?? absolute(`/share-${lang}.png`)} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style is:inline set:html={themeCss}></style>
+    {jsonLd && <script is:inline type="application/ld+json" set:html={safeJson(jsonLd)} />}
+  </head>
+  <body>
+    <a class="skip" href="#main">{t.skip}</a>
+    <header class="top">
+      <div class="wrap top-row">
+        <a class="brand" href={path(lang)}><img src="/favicon.svg" width="40" height="40" alt="" />{t.brand}</a>
+        <a class="language" href={path(other, page)} lang={other} hreflang={other}>{t.otherLanguage}</a>
+        <nav aria-label={t.nav.label}>
+          <ul>
+            {
+              nav.map(([target, label]) => (
+                <li>
+                  <a href={path(lang, target)} aria-current={page === target ? 'page' : undefined}>{label}</a>
+                </li>
+              ))
+            }
+          </ul>
+        </nav>
+      </div>
+    </header>
+    <main id="main"><slot /></main>
+    <footer class="bottom">
+      <div class="wrap bottom-grid">
+        <div>
+          <p class="bottom-brand">{t.brand}</p>
+          <p>{t.footer.about}</p>
+        </div>
+        <div>
+          <h2>{t.footer.animals}</h2>
+          <ul>{typeCodes.map((code) => <li><a href={path(lang, `animals/${code}`)}>{t.types[code].many}</a></li>)}</ul>
+        </div>
+        <div>
+          <h2>{t.footer.help}</h2>
+          <ul>
+            {
+              (['sell', 'buy', 'safety', 'faq', 'contact'] as const).map((p) => (
+                <li><a href={path(lang, p)}>{p === 'faq' || p === 'contact' ? t.pages[p].title : t.nav[p]}</a></li>
+              ))
+            }
+          </ul>
+        </div>
+        <div>
+          <h2>{t.footer.legal}</h2>
+          <ul>
+            {
+              (['privacy', 'terms', 'delete-account'] as const).map((p) => (
+                <li><a href={path(lang, p)}>{t.pages[p].title}</a></li>
+              ))
+            }
+          </ul>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

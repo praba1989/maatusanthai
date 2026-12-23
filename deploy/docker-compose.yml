@@ -57,6 +57,23 @@ services:
     command: ["celery", "-A", "config", "beat", "--loglevel", "INFO", "--schedule", "/tmp/celerybeat-schedule"]
     healthcheck: { disable: true }
 
+  site:
+    image: maatusanthai-site:${RELEASE:?}
+    build:
+      context: ..
+      dockerfile: apps/web/Dockerfile
+      args:
+        SITE_URL: "https://${WEB_DOMAIN:?}"
+        WEB_ALLOW_INDEXING: "${WEB_ALLOW_INDEXING:-false}"
+    environment: { WEB_API_URL: "http://api:8000" }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4321/robots.txt').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 30s
+      retries: 5
+    depends_on: [api]
+    restart: unless-stopped
+    logging: *logging
+
   web:
     image: maatusanthai-web:${RELEASE:?}
     build:
@@ -66,10 +83,11 @@ services:
     environment:
       API_DOMAIN: ${API_DOMAIN:?}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?}
+      WEB_DOMAIN: ${WEB_DOMAIN:?}
       ACME_EMAIL: ${ACME_EMAIL:?}
     ports: ["80:80", "443:443", "443:443/udp"]
     volumes: [caddydata:/data, caddyconfig:/config]
-    depends_on: [api]
+    depends_on: [api, site]
     restart: unless-stopped
     logging: *logging
 

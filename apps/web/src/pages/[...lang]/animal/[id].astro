@@ -1,0 +1,113 @@
+---
+import { fill } from '@maatusanthai/shared';
+import AnimalHead from '../../../components/AnimalHead.astro';
+import AppLink from '../../../components/AppLink.astro';
+import Crumbs from '../../../components/Crumbs.astro';
+import { text } from '../../../i18n/index.ts';
+import Base from '../../../layouts/Base.astro';
+import { capital, cardView } from '../../../lib/animals.ts';
+import { getAnimal, getTypes } from '../../../lib/api.ts';
+import { langFrom, path } from '../../../lib/urls.ts';
+
+const lang = langFrom(Astro.params.lang);
+const { id = '' } = Astro.params;
+if (!lang || !/^[1-9]\d{0,14}$/.test(id)) return Astro.rewrite('/404/');
+const [animal, types] = await Promise.all([getAnimal(Number(id)), getTypes()]);
+if (!animal) return Astro.rewrite('/404/');
+
+const t = text[lang];
+const view = cardView(animal.card, types, lang);
+const title = capital(fill(t.detail.title, { animal: view.name, place: view.place }));
+const description = capital(
+  fill(t.detail.description, { animal: view.name, place: view.place, price: view.price, facts: view.facts.join(', ') }),
+);
+const page = `animal/${id}`;
+const url = new URL(path(lang, page), Astro.site).href;
+const posted = animal.live_since
+  ? new Intl.DateTimeFormat(lang === 'ta' ? 'ta-IN' : 'en-IN', { dateStyle: 'long', timeZone: 'Asia/Kolkata' }).format(new Date(animal.live_since))
+  : null;
+const share = `https://wa.me/?text=${encodeURIComponent(`${fill(t.detail.shareText, { title, price: view.price })}\n${url}`)}`;
+Astro.response.headers.set('Cache-Control', 'public, max-age=60');
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Product',
+  name: title,
+  description: animal.description || description,
+  category: t.types[view.code].many,
+  url,
+  ...(animal.photos.length > 0 ? { image: animal.photos.map((p) => p.large) } : {}),
+  ...(animal.card.price_paise
+    ? {
+        offers: {
+          '@type': 'Offer',
+          price: (animal.card.price_paise / 100).toFixed(2),
+          priceCurrency: 'INR',
+          availability: 'https://schema.org/InStock',
+          url,
+          areaServed: view.place,
+        },
+      }
+    : {}),
+};
+---
+
+<Base lang={lang} page={page} title={title} description={description} image={animal.photos[0]?.large} jsonLd={jsonLd} type="product">
+  <div class="wrap">
+    <Crumbs
+      items={[
+        { name: t.list.crumbHome, href: path(lang) },
+        { name: t.types[view.code].many, href: path(lang, `animals/${view.code}`) },
+        { name: view.heading, href: path(lang, page) },
+      ]}
+    />
+    <article class="animal">
+      <div class="photos" tabindex={animal.photos.length > 1 ? 0 : undefined} role="group" aria-label={view.heading}>
+        {
+          animal.photos.map((photo, i) => (
+            <img
+              src={photo.medium}
+              srcset={`${photo.small} 320w, ${photo.medium} 800w, ${photo.large} 1600w`}
+              sizes="(min-width: 900px) 620px, 92vw"
+              width="800"
+              height="600"
+              alt={fill(t.detail.photo, { number: i + 1, total: animal.photos.length, animal: view.name })}
+              loading={i === 0 ? 'eager' : 'lazy'}
+              fetchpriority={i === 0 ? 'high' : 'auto'}
+              decoding="async"
+            />
+          ))
+        }
+        {animal.photos.length === 0 && <div class="no-photo"><AnimalHead code={view.code} /><p>{t.animal.noPhoto}</p></div>}
+      </div>
+      <div class="animal-info">
+        <h1>{title}</h1>
+        <p class="animal-price"><span class="visually-hidden">{t.detail.price}: </span>{view.price}</p>
+        <dl class="facts">
+          <div><dt>{t.detail.details}</dt><dd>{view.facts.join(', ')}</dd></div>
+          <div><dt>{t.detail.place}</dt><dd>{view.place}</dd></div>
+        </dl>
+        {animal.has_health_paper && <p>{t.detail.healthPaper}</p>}
+        {
+          animal.description && (
+            <section>
+              <h2>{t.detail.sellerSays}</h2>
+              <p class="seller-text">{animal.description}</p>
+            </section>
+          )
+        }
+        <section class="contact">
+          <h2>{t.detail.contactTitle}</h2>
+          <p>{t.detail.contactBody}</p>
+          <AppLink lang={lang} />
+        </section>
+        <ul class="actions">
+          <li><a href={share} rel="noopener nofollow">{t.detail.share}</a></li>
+          <li><a href={path(lang, 'safety')}>{t.detail.safety}</a></li>
+          <li><a href={path(lang, `animals/${view.code}`)}>{fill(t.detail.more, { animals: t.types[view.code].many.toLocaleLowerCase(lang) })}</a></li>
+        </ul>
+        {posted && <p class="muted">{fill(t.detail.postedOn, { date: posted })}</p>}
+      </div>
+    </article>
+  </div>
+</Base>

@@ -1,0 +1,36 @@
+---
+import type { Language } from '@maatusanthai/shared';
+import { text } from '../i18n/index.ts';
+import { typeCodes } from '../lib/animals.ts';
+import type { Place } from '../lib/api.ts';
+import { path, slug } from '../lib/urls.ts';
+interface Props {
+  lang: Language;
+  districts: Place[];
+  type?: string | undefined;
+  district?: string | undefined;
+}
+const { lang, districts, type, district } = Astro.props;
+const t = text[lang];
+const places = districts
+  .map((d) => ({ slug: slug(d.name_en), name: lang === 'en' ? d.name_en : d.name_ta }))
+  .sort((a, b) => a.name.localeCompare(b.name, lang));
+---
+
+<form class="search" action={path(lang, 'find')} method="get">
+  <label>
+    <span>{t.search.animal}</span>
+    <select name="animal">
+      <option value="">{t.search.allAnimals}</option>
+      {typeCodes.map((code) => <option value={code} selected={code === type}>{t.types[code].many}</option>)}
+    </select>
+  </label>
+  <label>
+    <span>{t.search.district}</span>
+    <select name="district">
+      <option value="">{t.search.allDistricts}</option>
+      {places.map((p) => <option value={p.slug} selected={p.slug === district}>{p.name}</option>)}
+    </select>
+  </label>
+  <button type="submit">{t.search.submit}</button>
+</form>

@@ -1,0 +1,11 @@
+---
+import AnimalList from '../../../components/AnimalList.astro';
+import { loadList } from '../../../lib/list.ts';
+import { langFrom } from '../../../lib/urls.ts';
+const lang = langFrom(Astro.params.lang);
+if (!lang) return Astro.rewrite('/404/');
+const data = await loadList(Astro.url);
+Astro.response.headers.set('Cache-Control', 'public, max-age=60');
+---
+
+<AnimalList lang={lang} data={data} />

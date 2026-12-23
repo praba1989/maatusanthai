@@ -6,7 +6,7 @@
     "node": ">=24"
   },
   "scripts": {
-    "dev": "turbo run dev worker --filter=@maatusanthai/api --filter=@maatusanthai/admin --filter=@maatusanthai/shared",
+    "dev": "turbo run dev worker --filter=@maatusanthai/api --filter=@maatusanthai/admin --filter=@maatusanthai/web --filter=@maatusanthai/shared",
     "dev:mobile": "pnpm --filter @maatusanthai/mobile start",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",

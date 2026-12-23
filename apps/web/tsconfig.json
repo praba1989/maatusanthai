@@ -1,0 +1,5 @@
+{
+  "extends": "../../packages/config/tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2022", "DOM", "DOM.Iterable"], "noEmit": true, "allowImportingTsExtensions": true, "jsx": "preserve", "types": ["node"] },
+  "include": [".astro/types.d.ts", "src", "tests"]
+}

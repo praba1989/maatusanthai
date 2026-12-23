@@ -17,7 +17,7 @@ echo "Deploying $RELEASE (now running: ${CURRENT:-nothing})"
 git checkout --quiet --detach "$RELEASE"
 
 # Build the new images while the old ones keep serving.
-RELEASE="$RELEASE" "${COMPOSE[@]}" build api web
+RELEASE="$RELEASE" "${COMPOSE[@]}" build api site web
 
 # Back up before migrations, so a bad migration can be undone by a restore.
 if [ -n "$CURRENT" ]; then

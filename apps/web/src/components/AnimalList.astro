@@ -1,0 +1,105 @@
+---
+// One list page: all animals, one animal type, one district, or both.
+import { fill, type Language } from '@maatusanthai/shared';
+import { text } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import { typeCodes } from '../lib/animals.ts';
+import type { Group, Place } from '../lib/api.ts';
+import type { ListData } from '../lib/list.ts';
+import { path, slug } from '../lib/urls.ts';
+import AnimalCard from './AnimalCard.astro';
+import Crumbs from './Crumbs.astro';
+import SearchForm from './SearchForm.astro';
+interface Props {
+  lang: Language;
+  data: ListData;
+}
+const { lang, data } = Astro.props;
+const { code, district, cursor, found, types, districts, groups } = data;
+const t = text[lang];
+const typeId = types.find((x) => x.code === code)?.id;
+const items = found.items;
+
+const placeName = (p: Place) => (lang === 'en' ? p.name_en : p.name_ta);
+const values = { district: district ? placeName(district) : '', animals: code ? t.types[code].many : '' };
+const title = fill(code ? (district ? t.list.typeIn : t.list.type) : district ? t.list.allIn : t.list.allTitle, values);
+const base = 'animals';
+const page = district ? `${base}/${code ?? 'all'}/${slug(district.name_en)}` : code ? `${base}/${code}` : base;
+
+const crumbs = [
+  { name: t.list.crumbHome, href: path(lang) },
+  { name: t.list.crumbAnimals, href: path(lang, base) },
+  ...(code ? [{ name: t.types[code].many, href: path(lang, `${base}/${code}`) }] : []),
+  ...(district ? [{ name: placeName(district), href: path(lang, page) }] : []),
+];
+
+// Links to the other pages that have animals: by district for this animal, and by animal for this district.
+const total = (rows: Group[]) => rows.reduce((sum, g) => sum + g.count, 0);
+const districtLinks = districts
+  .map((d) => ({ d, count: total(groups.filter((g) => g.district_id === d.id && (!typeId || g.animal_type_id === typeId))) }))
+  .filter((x) => x.count > 0 && x.d.id !== district?.id)
+  .sort((a, b) => b.count - a.count);
+const typeLinks = typeCodes.filter((c) => c !== code);
+
+// Empty lists and later pages add nothing to a search result.
+const index = items.length > 0 && !cursor;
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  itemListElement: items.map((card, i) => ({
+    '@type': 'ListItem',
+    position: i + 1,
+    url: new URL(path(lang, `animal/${card.id}`), Astro.site).href,
+  })),
+};
+---
+
+<Base lang={lang} page={page} title={title} description={fill(t.list.description, { title })} index={index} jsonLd={index ? jsonLd : undefined} image={items.find((x) => x.photo)?.photo?.medium}>
+  <div class="wrap">
+    <Crumbs items={crumbs} />
+    <h1>{title}</h1>
+    <SearchForm lang={lang} districts={districts} type={code} district={district && slug(district.name_en)} />
+    {
+      items.length > 0 ? (
+        <ul class="cards">{items.map((card, i) => <AnimalCard card={card} types={types} lang={lang} eager={i < 3} level="h2" />)}</ul>
+      ) : (
+        <p class="note">{t.list.empty}</p>
+      )
+    }
+    {
+      (cursor || found.next_cursor) && (
+        <p class="pages">
+          {cursor && <a href={path(lang, page)}>{t.list.first}</a>}
+          {found.next_cursor && <a class="button" rel="next" href={`${path(lang, page)}?after=${encodeURIComponent(found.next_cursor)}`}>{t.list.next}</a>}
+        </p>
+      )
+    }
+    {
+      code && !cursor && (
+        <section class="block prose">
+          <h2>{t.list.about}</h2>
+          <p>{t.types[code].about}</p>
+          <p><a href={path(lang, 'safety')}>{t.pages.safety.title}</a></p>
+        </section>
+      )
+    }
+    {
+      districtLinks.length > 0 && (
+        <section class="block">
+          <h2>{t.list.districts}</h2>
+          <ul class="links">
+            {districtLinks.map(({ d, count }) => (
+              <li><a href={path(lang, `${base}/${code ?? 'all'}/${slug(d.name_en)}`)}>{placeName(d)}</a> <span class="muted">{count}</span></li>
+            ))}
+          </ul>
+        </section>
+      )
+    }
+    <section class="block">
+      <h2>{t.home.byType}</h2>
+      <ul class="links">
+        {typeLinks.map((c) => <li><a href={path(lang, `${base}/${c}`)}>{t.types[c].many}</a></li>)}
+      </ul>
+    </section>
+  </div>
+</Base>

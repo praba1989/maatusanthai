@@ -1,0 +1,9 @@
+---
+import type { Language } from '@maatusanthai/shared';
+import { business } from '../business.ts';
+import { text } from '../i18n/index.ts';
+const { lang } = Astro.props as { lang: Language };
+const t = text[lang].app;
+---
+
+{business.playStoreUrl ? <a class="button" href={business.playStoreUrl}>{t.get}</a> : <p class="soon">{t.soon}</p>}

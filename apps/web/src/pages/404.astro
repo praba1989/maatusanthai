@@ -1,0 +1,16 @@
+---
+import { text } from '../i18n/index.ts';
+import Base from '../layouts/Base.astro';
+import { path } from '../lib/urls.ts';
+const lang = /^\/en(\/|$)/.test(Astro.originPathname) ? 'en' : 'ta';
+const t = text[lang];
+Astro.response.status = 404;
+---
+
+<Base lang={lang} page="" title={t.notFound.title} description={t.notFound.body} index={false}>
+  <div class="wrap prose message">
+    <h1>{t.notFound.title}</h1>
+    <p>{t.notFound.body}</p>
+    <p><a class="button" href={path(lang, 'animals')}>{t.notFound.action}</a></p>
+  </div>
+</Base>

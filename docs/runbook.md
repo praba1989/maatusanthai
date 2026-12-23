@@ -1,7 +1,7 @@
 # MaatuSanthai runbook: staging on Linode
 
 Everything runs on one Linode server with Docker: Postgres with PostGIS, Redis, the API,
-the Celery worker and beat, and Caddy, which serves the admin panel and gives HTTPS.
+the Celery worker and beat, the public website, and Caddy, which serves the admin panel and gives HTTPS.
 Files live in Cloudflare R2. Nothing in this file has been run on a server yet.
 
 **Keys never go in git, a chat or a prompt.** You type them into files on the server yourself.
@@ -14,7 +14,7 @@ Files live in Cloudflare R2. Nothing in this file has been run on a server yet.
 | Two buckets per environment, for example `ms-staging-public` and `ms-staging-private` | Cloudflare → R2 → Create bucket, location Asia-Pacific |
 | One API token, *Object Read & Write*, limited to those two buckets | R2 → Manage API Tokens |
 | A domain for photos, for example `media.staging.example.in`, managed in the same Cloudflare account | Public bucket → Settings → Custom Domains |
-| Two DNS names pointing at the server's IP, for example `api.staging.example.in` and `admin.staging.example.in` | Your domain's DNS (A records) |
+| Three DNS names pointing at the server's IP, for example `api.staging.example.in`, `admin.staging.example.in` and `staging.example.in` for the website | Your domain's DNS (A records) |
 
 Public access: connect the media domain to the **public** bucket only, and leave the `r2.dev` address off on
 staging and production (Cloudflare offers it for development only). The private bucket must have no
@@ -154,3 +154,15 @@ decides to take payments (PLAN.md section 8).
 - [ ] `check_storage` passes on the staging buckets: health papers cannot be opened with a plain link
 - [ ] A backup restored on the server into `restore_drill`
 - [ ] `git log -p | grep -iE "secret|password|key="` and the built APK show no keys (`unzip -p app-release.apk | strings | grep -i ...`). The Maps key is meant to be in the APK; restrict it to the app's package and signing certificate in Google Cloud.
+
+## Public website and search engines
+
+The website (`apps/web`) runs as the `site` service; Caddy sends `WEB_DOMAIN` to it. It asks the API for live
+animals and keeps each answer for a minute.
+
+Search engines are blocked by default, so staging never shows up in Google. To open production:
+
+1. Fill in `apps/web/src/business.ts` (name, address, email, grievance officer, date of the lawyer's check) and commit it.
+2. Set `WEB_ALLOW_INDEXING=true` in `deploy/.env` on the production server only, then deploy. The build stops if a detail is missing.
+3. Add the domain in Google Search Console and send it `https://<domain>/sitemap.xml`.
+4. When the app is on the Play Store, set `playStoreUrl` in the same file: the "coming soon" text becomes a button.

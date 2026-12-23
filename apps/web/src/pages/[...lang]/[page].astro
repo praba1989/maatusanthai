@@ -1,0 +1,74 @@
+---
+// The text pages: how to sell and buy, safety, questions, contact and the legal pages.
+import { fill } from '@maatusanthai/shared';
+import { business } from '../../business.ts';
+import AppLink from '../../components/AppLink.astro';
+import Crumbs from '../../components/Crumbs.astro';
+import { text } from '../../i18n/index.ts';
+import Base from '../../layouts/Base.astro';
+import { langParams, path } from '../../lib/urls.ts';
+
+export const prerender = true;
+export function getStaticPaths() {
+  const pages = ['sell', 'buy', 'safety', 'faq', 'contact', 'privacy', 'terms', 'delete-account'] as const;
+  return langParams.flatMap(({ param, lang }) => pages.map((page) => ({ params: { lang: param, page }, props: { lang, page } })));
+}
+const { lang, page } = Astro.props;
+const t = text[lang];
+const content = t.pages[page];
+const legal = page === 'privacy' || page === 'terms';
+const showContact = legal || page === 'contact' || page === 'delete-account';
+const contact = [
+  [t.contact.name, business.legalName],
+  [t.contact.address, business.address],
+  [t.contact.email, business.email],
+  ...(business.phone ? [[t.contact.phone, business.phone] as const] : []),
+  [t.contact.grievance, business.grievanceOfficer],
+] as const;
+const jsonLd =
+  page === 'faq'
+    ? {
+        '@context': 'https://schema.org',
+        '@type': 'FAQPage',
+        mainEntity: content.sections.map((s) => ({
+          '@type': 'Question',
+          name: s.heading,
+          acceptedAnswer: { '@type': 'Answer', text: s.body.join(' ') },
+        })),
+      }
+    : undefined;
+---
+
+<Base lang={lang} page={page} title={content.title} description={content.description} jsonLd={jsonLd} type="article">
+  <div class="wrap">
+    <Crumbs items={[{ name: t.list.crumbHome, href: path(lang) }, { name: content.title, href: path(lang, page) }]} />
+    <article class="prose">
+      <h1>{content.title}</h1>
+      {legal && !business.legalCheckedOn && <p class="draft">{t.legalDraft}</p>}
+      {legal && business.legalCheckedOn && <p class="muted">{fill(t.legalDate, { date: business.legalCheckedOn })}</p>}
+      {content.intro && <p class="lead">{content.intro}</p>}
+      {
+        content.sections.map((section) => (
+          <section>
+            <h2>{section.heading}</h2>
+            {section.body.length === 1 ? <p>{section.body[0]}</p> : <ul>{section.body.map((line) => <li>{line}</li>)}</ul>}
+          </section>
+        ))
+      }
+      {
+        showContact && (
+          <dl class="facts">
+            {contact.map(([label, value]) => (
+              <div>
+                <dt>{label}</dt>
+                <dd>{value === null ? <span class="draft">{t.toBeAdded}</span> : value === business.email ? <a href={`mailto:${value}`}>{value}</a> : value}</dd>
+              </div>
+            ))}
+          </dl>
+        )
+      }
+      {(page === 'sell' || page === 'buy') && <AppLink lang={lang} />}
+      {page !== 'safety' && !showContact && <p><a href={path(lang, 'animals')}>{t.notFound.action}</a></p>}
+    </article>
+  </div>
+</Base>
