@@ -54,6 +54,15 @@
     "PATH",
     "HOME",
     "NVM_DIR",
-    "UV_*"
+    "UV_*",
+    "NODE_ENV",
+    "DJANGO_SECRET_KEY",
+    "JWT_ACCESS_SECRET",
+    "JWT_REFRESH_SECRET",
+    "PHONE_HASH_KEY",
+    "DATABASE_URL",
+    "DATABASE_URL_TEST",
+    "REDIS_URL",
+    "S3_*"
   ]
 }
