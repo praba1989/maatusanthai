@@ -547,6 +547,10 @@ The text and background pairs above were checked for contrast, and all are above
 - **Sell:** turmeric header with dark text.
 - The switch also shows the words வாங்க / Buy and விற்க / Sell, so colour is never the only sign.
 
+### Logo
+
+The logo (chosen 2026-12-23) shows a bull, a handshake and the name. Use it only on white or a light background, because its green does not show on neem green. Small icons use only the bull and the orange line. The logo keeps its own green and orange; the interface keeps the theme colours.
+
 ### Signature: the painted horn band
 
 A thin band of green, turmeric and red, like painted horns, 4 px high. Use it only on the splash screen, the login screen and plan cards. Do not repeat it on every screen.

@@ -34,6 +34,16 @@ body {
   border-bottom: 1px solid var(--color-border);
 }
 
+.logo {
+  width: auto;
+  height: 48px;
+}
+
+.login .logo {
+  height: 110px;
+  margin-inline: auto;
+}
+
 .topbar h1 {
   margin: 0;
   font-size: 18px;

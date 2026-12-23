@@ -6,6 +6,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useAuth } from '../../auth';
 import { Button } from '../../components/Button';
 import { HornBand } from '../../components/HornBand';
+import { Logo } from '../../components/Logo';
 import { OfflineBanner } from '../../components/ScreenState';
 import { TextField } from '../../components/TextField';
 import { fill, useI18n } from '../../i18n';
@@ -80,6 +81,7 @@ export function LoginScreen() {
       <OfflineBanner />
       <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          <Logo />
           {!sent ? (
             <>
               <Text style={text('title', 'semibold')}>{app.login.title}</Text>

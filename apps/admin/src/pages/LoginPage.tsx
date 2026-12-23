@@ -25,9 +25,8 @@ export function LoginPage() {
     <div className="login">
       <div className="horn-band" />
       <form className="card" onSubmit={(e) => void submit(e)}>
-        <h1>
-          {t.appName} · {t.admin.login.heading}
-        </h1>
+        <img className="logo" src="/logo.webp" width="480" height="236" alt={t.appName} />
+        <h1>{t.admin.login.heading}</h1>
         <label>
           {t.admin.login.email}
           <input type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} />

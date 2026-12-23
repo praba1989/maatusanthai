@@ -51,9 +51,8 @@ export function Layout() {
     <>
       <div className="horn-band" />
       <header className="topbar">
-        <h1>
-          {t.appName} · {t.admin.title}
-        </h1>
+        <img className="logo" src="/logo.webp" width="480" height="236" alt={t.appName} />
+        <h1>{t.admin.title}</h1>
         <span>{staff.name}</span>
         <LanguageToggle />
         <button type="button" onClick={() => void logout()}>
