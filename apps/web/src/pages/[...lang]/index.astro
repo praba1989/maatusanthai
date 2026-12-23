@@ -1,8 +1,9 @@
 ---
 import { fill } from '@maatusanthai/shared';
 import AnimalCard from '../../components/AnimalCard.astro';
-import AnimalHead from '../../components/AnimalHead.astro';
 import AppLink from '../../components/AppLink.astro';
+import InstallApp from '../../components/InstallApp.astro';
+import SampleList from '../../components/SampleList.astro';
 import SearchForm from '../../components/SearchForm.astro';
 import { business } from '../../business.ts';
 import { text } from '../../i18n/index.ts';
@@ -54,17 +55,18 @@ const jsonLd = {
         <p>{t.home.intro}</p>
         <SearchForm lang={lang} districts={districts.status === 'fulfilled' ? districts.value : []} />
       </div>
-      <AnimalHead code="bull" class="hero-bull" />
+      <img class="hero-photo" src="/images/banner.webp" width="1080" height="720" alt="" fetchpriority="high" />
     </div>
   </section>
 
   <section class="wrap block">
     <div class="block-head">
       <h2>{t.home.newest}</h2>
-      {newest && newest.length > 0 && <a href={path(lang, 'animals')}>{t.home.seeAll}</a>}
+      {newest && <a href={path(lang, 'animals')}>{t.home.seeAll}</a>}
     </div>
     {newest === null && <p class="note">{t.home.unavailable}</p>}
     {newest?.length === 0 && <p class="note">{t.home.empty}</p>}
+    {!newest?.length && <SampleList lang={lang} each={1} />}
     {
       newest && newest.length > 0 && (
         <ul class="cards">{newest.map((card) => <AnimalCard card={card} types={typeList} lang={lang} />)}</ul>
@@ -79,7 +81,7 @@ const jsonLd = {
         typeCodes.map((code) => (
           <li>
             <a href={path(lang, `animals/${code}`)}>
-              <AnimalHead code={code} />
+              <img src={`/images/${code}-1.webp`} width="640" height="480" alt="" loading="lazy" decoding="async" />
               <span>
                 <strong>{t.types[code].many}</strong>
                 {groups.status === 'fulfilled' && (
@@ -92,6 +94,8 @@ const jsonLd = {
       }
     </ul>
   </section>
+
+  <InstallApp lang={lang} />
 
   <section class="sell">
     <div class="wrap sell-grid">

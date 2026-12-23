@@ -58,7 +58,8 @@ const nav = [
     <link rel="alternate" hreflang="ta" href={absolute(path('ta', page))} />
     <link rel="alternate" hreflang="en" href={absolute(path('en', page))} />
     <link rel="alternate" hreflang="x-default" href={absolute(path('ta', page))} />
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon.png" type="image/png" sizes="96x96" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="theme-color" content={theme.color.primary} />
     <meta property="og:site_name" content={t.brand} />
     <meta property="og:type" content={type === 'product' ? 'website' : type} />
@@ -76,7 +77,7 @@ const nav = [
     <a class="skip" href="#main">{t.skip}</a>
     <header class="top">
       <div class="wrap top-row">
-        <a class="brand" href={path(lang)}><img src="/favicon.svg" width="40" height="40" alt="" />{t.brand}</a>
+        <a class="brand" href={path(lang)}><img src="/logo.webp" width="480" height="236" alt={t.brand} /></a>
         <a class="language" href={path(other, page)} lang={other} hreflang={other}>{t.otherLanguage}</a>
         <nav aria-label={t.nav.label}>
           <ul>
@@ -95,7 +96,7 @@ const nav = [
     <footer class="bottom">
       <div class="wrap bottom-grid">
         <div>
-          <p class="bottom-brand">{t.brand}</p>
+          <img class="bottom-brand" src="/logo.webp" width="480" height="236" alt={t.brand} loading="lazy" />
           <p>{t.footer.about}</p>
         </div>
         <div>

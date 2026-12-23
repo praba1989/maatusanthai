@@ -9,6 +9,7 @@ import type { ListData } from '../lib/list.ts';
 import { path, slug } from '../lib/urls.ts';
 import AnimalCard from './AnimalCard.astro';
 import Crumbs from './Crumbs.astro';
+import SampleList from './SampleList.astro';
 import SearchForm from './SearchForm.astro';
 interface Props {
   lang: Language;
@@ -41,6 +42,9 @@ const districtLinks = districts
   .sort((a, b) => b.count - a.count);
 const typeLinks = typeCodes.filter((c) => c !== code);
 
+// Examples only while the whole site has no animals; otherwise another search finds real ones.
+const showSamples = items.length === 0 && !cursor && !district && total(groups) === 0;
+
 // Empty lists and later pages add nothing to a search result.
 const index = items.length > 0 && !cursor;
 const jsonLd = {
@@ -63,9 +67,10 @@ const jsonLd = {
       items.length > 0 ? (
         <ul class="cards">{items.map((card, i) => <AnimalCard card={card} types={types} lang={lang} eager={i < 3} level="h2" />)}</ul>
       ) : (
-        <p class="note">{t.list.empty}</p>
+        <p class="note">{showSamples ? t.home.empty : t.list.empty}</p>
       )
     }
+    {showSamples && <SampleList lang={lang} code={code} level="h2" />}
     {
       (cursor || found.next_cursor) && (
         <p class="pages">

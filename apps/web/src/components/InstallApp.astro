@@ -1,0 +1,33 @@
+---
+// How to install and use the app. The store lines change by themselves when business.playStoreUrl is set.
+import type { Language } from '@maatusanthai/shared';
+import { business } from '../business.ts';
+import { text } from '../i18n/index.ts';
+interface Props {
+  lang: Language;
+}
+const t = text[Astro.props.lang].install;
+---
+
+<section class="wrap block" id="app">
+  <h2>{t.title}</h2>
+  <div class="install">
+    <div class="install-get">
+      <img src="/app-qr.svg" width="200" height="200" alt={t.qrAlt} loading="lazy" />
+      <p><strong>{t.scan}</strong></p>
+      <dl>
+        <div>
+          <dt>{t.android}</dt>
+          <dd>{business.playStoreUrl ? <a href={business.playStoreUrl}>{t.open}</a> : t.soon}</dd>
+        </div>
+        <div>
+          <dt>{t.iphone}</dt>
+          <dd>{t.soon}</dd>
+        </div>
+      </dl>
+    </div>
+    <ol class="steps install-steps">
+      {t.steps.map((step) => <li><div><h3>{step.heading}</h3><p>{step.body}</p></div></li>)}
+    </ol>
+  </div>
+</section>

@@ -1,6 +1,8 @@
+import { existsSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { cardView } from '../src/lib/animals.ts';
+import { cardView, typeCodes } from '../src/lib/animals.ts';
 import { ApiUnavailable, createClient, type AnimalType, type Card } from '../src/lib/api.ts';
+import { sampleViews } from '../src/lib/samples.ts';
 import { sitemapXml } from '../src/lib/sitemap.ts';
 import { langFrom, path, safeJson, slug } from '../src/lib/urls.ts';
 
@@ -92,5 +94,17 @@ describe('API client', () => {
     expect(await client.get('/a')).toEqual([1]);
     time = 11 * 60_000;
     await expect(client.get('/a')).rejects.toBeInstanceOf(ApiUnavailable);
+  });
+});
+
+describe('example animals', () => {
+  it('has five for each animal, and every photo exists', () => {
+    for (const lang of ['ta', 'en'] as const) {
+      expect(sampleViews(lang)).toHaveLength(typeCodes.length * 5);
+      expect(sampleViews(lang, undefined, 1).map((x) => x.image)).toEqual(typeCodes.map((c) => `/images/${c}-1.webp`));
+    }
+    for (const { image } of sampleViews('en')) expect(existsSync(new URL(`../public${image}`, import.meta.url)), image).toBe(true);
+    expect(sampleViews('en', 'cow')).toHaveLength(5);
+    expect(sampleViews('en', 'cow')[0]).toMatchObject({ heading: 'Cow', price: '₹45,000', place: 'Erode' });
   });
 });

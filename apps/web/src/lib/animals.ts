@@ -23,7 +23,7 @@ export interface CardView {
 
 export const capital = (value: string): string => value.charAt(0).toUpperCase() + value.slice(1);
 
-function ageText(months: number | null, lang: Language): string | null {
+export function ageText(months: number | null, lang: Language): string | null {
   if (months === null) return null;
   const t = text[lang].animal;
   if (months < 24) return fill(t.months, { count: months });

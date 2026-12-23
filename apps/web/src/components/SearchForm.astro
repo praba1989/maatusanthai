@@ -25,12 +25,16 @@ const places = districts
       {typeCodes.map((code) => <option value={code} selected={code === type}>{t.types[code].many}</option>)}
     </select>
   </label>
-  <label>
-    <span>{t.search.district}</span>
-    <select name="district">
-      <option value="">{t.search.allDistricts}</option>
-      {places.map((p) => <option value={p.slug} selected={p.slug === district}>{p.name}</option>)}
-    </select>
-  </label>
+  {
+    places.length > 0 && (
+      <label>
+        <span>{t.search.district}</span>
+        <select name="district">
+          <option value="">{t.search.allDistricts}</option>
+          {places.map((p) => <option value={p.slug} selected={p.slug === district}>{p.name}</option>)}
+        </select>
+      </label>
+    )
+  }
   <button type="submit">{t.search.submit}</button>
 </form>

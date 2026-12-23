@@ -1,5 +1,6 @@
 /** Reads live animals from the API. Answers are kept for a short time, so a busy page asks the API only once. */
 import type { ApiComponents } from '@maatusanthai/shared';
+import { showLiveAnimals } from '../config.ts';
 
 type Schemas = ApiComponents['schemas'];
 export type Card = Schemas['PublicCard'];
@@ -62,7 +63,8 @@ export function createClient(baseUrl: string, fetcher: typeof fetch = fetch, now
   };
 }
 
-const client = createClient(process.env.WEB_API_URL || 'http://localhost:3000');
+const nothing: Client = { get: () => Promise.resolve(null) };
+const client = showLiveAnimals ? createClient(process.env.WEB_API_URL || 'http://localhost:3000') : nothing;
 
 export interface AnimalQuery {
   typeId?: number | undefined;

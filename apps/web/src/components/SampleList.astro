@@ -1,0 +1,35 @@
+---
+import type { Language } from '@maatusanthai/shared';
+import { text } from '../i18n/index.ts';
+import type { TypeCode } from '../lib/animals.ts';
+import { sampleViews } from '../lib/samples.ts';
+interface Props {
+  lang: Language;
+  code?: TypeCode | undefined;
+  /** How many of each animal. */
+  each?: number;
+  level?: 'h2' | 'h3';
+}
+const { lang, code, each, level: Heading = 'h3' } = Astro.props;
+const t = text[lang].sample;
+---
+
+<p class="sample-note">{t.note}</p>
+<ul class="cards">
+  {
+    sampleViews(lang, code, each).map((view) => (
+      <li class="card">
+        <div class="card-photo">
+          <img src={view.image} width="640" height="480" alt="" loading="lazy" decoding="async" />
+          <p class="sample-tag">{t.label}</p>
+          <p class="price-tag">{view.price}</p>
+        </div>
+        <div class="card-body">
+          <Heading class="card-name">{view.heading}</Heading>
+          <p>{view.facts.join(', ')}</p>
+          <p class="muted">{view.place}</p>
+        </div>
+      </li>
+    ))
+  }
+</ul>

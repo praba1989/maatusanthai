@@ -97,6 +97,28 @@ export const en = {
       },
     ],
   },
+  install: {
+    title: 'How to use the app',
+    scan: 'Scan and install it for free',
+    qrAlt: 'QR code to install the MaatuSanthai app',
+    android: 'Android (Google Play)',
+    iphone: 'iPhone (App Store)',
+    soon: 'Coming soon',
+    open: 'Install now',
+    steps: [
+      {
+        heading: 'Install the app',
+        body: 'Scan the QR code with your phone camera, or search for MaatuSanthai in Google Play. You can install it for free.',
+      },
+      { heading: 'Log in', body: 'Enter your mobile number and the 6-digit code we send you.' },
+      { heading: 'To buy', body: 'Choose the animal and your area, look at the photos and price, and contact the seller.' },
+      { heading: 'To sell', body: 'Add photos, age and price. We check your post, and then buyers can see it.' },
+    ],
+  },
+  sample: {
+    label: 'Example',
+    note: 'These examples show how posts will look. They are not for sale.',
+  },
   list: {
     crumbHome: 'Home',
     crumbAnimals: 'Animals for sale',
