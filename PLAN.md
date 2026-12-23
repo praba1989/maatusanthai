@@ -449,7 +449,7 @@ Done when:
 | Google Maps API key, limited to this app | Phase 4 |
 | Google Play developer account and test products | Phase 7 |
 | Linode server; two Cloudflare R2 buckets, an API token and a media domain for staging | Phase 8 |
-| Domain name | Phase 8 |
+| Domain name: `maatusanthai.com` (bought, DNS set up). One live site, no separate staging (decided 2026-12-23); app login stays closed there until an SMS provider is added | Phase 8 |
 | SMS provider and DLT-approved OTP message | Before the pilot |
 | LGD data files | Phase 9 |
 | Privacy policy, terms and grievance officer details | Before the pilot |

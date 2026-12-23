@@ -32,6 +32,11 @@
 	}
 }
 
+# One address for visitors and search engines.
+www.{$WEB_DOMAIN} {
+	redir https://{$WEB_DOMAIN}{uri} permanent
+}
+
 {$WEB_DOMAIN} {
 	encode gzip
 	reverse_proxy site:4321

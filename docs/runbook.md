@@ -11,10 +11,10 @@ Files live in Cloudflare R2. Nothing in this file has been run on a server yet.
 | Item | Where |
 | --- | --- |
 | A Linode server, Ubuntu 24.04 LTS, at least 4 GB RAM, Chennai region | Linode Cloud Manager |
-| Two buckets per environment, for example `ms-staging-public` and `ms-staging-private` | Cloudflare → R2 → Create bucket, location Asia-Pacific |
+| Two buckets per environment, for example `maatusanthai-staging-media-public` and `maatusanthai-staging-media-private` | Cloudflare → R2 → Create bucket, location Asia-Pacific |
 | One API token, *Object Read & Write*, limited to those two buckets | R2 → Manage API Tokens |
-| A domain for photos, for example `media.staging.example.in`, managed in the same Cloudflare account | Public bucket → Settings → Custom Domains |
-| Three DNS names pointing at the server's IP, for example `api.staging.example.in`, `admin.staging.example.in` and `staging.example.in` for the website | Your domain's DNS (A records) |
+| A domain for photos, for example `media.staging.maatusanthai.com`, managed in the same Cloudflare account | Public bucket → Settings → Custom Domains |
+| Three DNS names pointing at the server's IP, for example `api.staging.maatusanthai.com`, `admin.staging.maatusanthai.com` and `staging.maatusanthai.com` for the website. Production uses `api.`, `admin.` and `maatusanthai.com` itself | Your domain's DNS (A records) |
 
 Public access: connect the media domain to the **public** bucket only, and leave the `r2.dev` address off on
 staging and production (Cloudflare offers it for development only). The private bucket must have no
