@@ -54,6 +54,7 @@ After Phase 5, do Phase 8 before 6 and 7 if you want to show the app to people e
 | Language | TypeScript with `strict` on for the apps; Python 3.12+ with strict type checking for the backend |
 | Mobile app | React Native CLI (no Expo), React Navigation, TanStack Query |
 | Admin panel | React, Vite, React Router, TanStack Query |
+| Public website | Astro with its Node server; no scripts in the browser |
 | Backend | Django with Django Bolt (Rust HTTP server, msgspec validation), REST, OpenAPI |
 | Database | PostgreSQL with PostGIS, Django ORM and Django migrations |
 | Validation | msgspec structs in the backend are the source of truth. The apps use TypeScript types generated from the API's OpenAPI document, and Zod for their forms |
@@ -71,6 +72,7 @@ Use the latest stable versions that work together. Record them in the lockfile.
 apps/
   api/        Django project with Django Bolt routes, migrations, seed data and the Celery worker
   admin/      React admin panel
+  web/        public website: information pages and live animals
   mobile/     React Native app
 packages/
   shared/     theme, Tamil and English text, API types generated from OpenAPI, form schemas
@@ -163,6 +165,16 @@ These rules are the source of truth. Put them in the backend and test them. The 
 - A moderator can return a contact if the number is wrong or the animal was already sold when it was unlocked.
 - Buyers see the village and an approximate point. The exact pin is returned only after the seller accepts that buyer's visit request.
 
+### Public website
+
+Decided on 2026-12-23: people can see live animals on the website without logging in, and search engines can list them.
+
+- It shows only `live` posts, through `/public/*` API routes with their own list of allowed fields: photos, animal, breed, sex, age, milk, price, description, whether a health paper exists, taluk, district and the date it went live.
+- It never shows the seller's name or number, the village, or any map point, not even the approximate one.
+- Contacting a seller happens only in the app, after login.
+- A post that is sold, on hold or removed leaves the website within about a minute (up to 10 minutes if the API is down).
+- Search engines are blocked until the business details in `apps/web/src/business.ts` are filled in and `WEB_ALLOW_INDEXING=true`.
+
 ### Plans
 
 Posts and contacts are separate balances. Unused balance does not expire. A top-up adds to what is left.
@@ -233,6 +245,7 @@ Must have:
 | Listings | `GET /listings`, `GET /listings/:id`, `POST /listings`, `PATCH /listings/:id` |
 | Listing actions | `POST /listings/:id/submit`, `/activate`, `/sold`, `/report` |
 | Media | `POST /media/upload-url`, `POST /media/complete` |
+| Public website | `GET /public/animals`, `/public/animals/:id`, `/public/groups`, `/public/sitemap` (no login) |
 | Contact | `POST /sellers/:id/unlock`, `POST /listings/:id/enquiries`, `POST /enquiries/:id/accept`, `/decline`, `GET /enquiries/:id/location` |
 | Payments | `GET /products`, `POST /orders`, `POST /orders/:id/verify`, `POST /webhooks/:provider` |
 | Admin | `/admin/auth`, `/admin/listings`, `/admin/users`, `/admin/reports`, `/admin/products`, `/admin/orders`, `/admin/settings`, `/admin/master-data`, `/admin/locations`, `/admin/banners`, `/admin/dashboard`, `/admin/exports`, `/admin/staff`, `/admin/audit-logs` |
@@ -460,7 +473,7 @@ These were picked during Phases 2 to 9 where this plan was silent. Each is a set
 | Topic | Default used |
 | --- | --- |
 | Approximate place shown to buyers | A point on a 0.02° grid (about 2 km), never the exact pin |
-| Browsing | Every buyer screen needs login |
+| Browsing | Every buyer screen in the app needs login. The public website shows live posts without login (see Public website in section 3) |
 | Health papers | Buyers see only that a paper exists; staff open it with a signed link |
 | Visit requests | Need no contact unlock; one pending request per buyer and post |
 | Buyer phone | The seller does not see the buyer's phone number in enquiries |

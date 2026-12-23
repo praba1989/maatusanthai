@@ -16,6 +16,7 @@ from listings.api import router as listings_router
 from locations.api import router as locations_router
 from marketplace.api import admin_router as marketplace_admin_router
 from marketplace.api import router as marketplace_router
+from marketplace.public_api import router as public_router
 from notifications.api import router as notifications_router
 
 # Our /admin routes are the admin panel API (there is no Django admin), so keep them in the schema.
@@ -34,6 +35,7 @@ api.include_router(listings_router)
 api.include_router(listings_admin_router)
 api.include_router(adminpanel_router)
 api.include_router(marketplace_router)
+api.include_router(public_router)
 api.include_router(marketplace_admin_router)
 api.include_router(notifications_router)
 api.include_router(billing_router)

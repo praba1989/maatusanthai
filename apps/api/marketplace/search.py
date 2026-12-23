@@ -8,8 +8,9 @@ from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal, Protocol
 
-from django.db.models import BooleanField, Prefetch, QuerySet
+from django.db.models import BooleanField, Prefetch, Q, QuerySet
 from django.db.models.expressions import RawSQL
+from django.utils.dateparse import parse_datetime
 
 from accounts.models import User
 from core.errors import ApiError
@@ -140,6 +141,27 @@ def live_listings() -> QuerySet[Listing]:
     return Listing.objects.filter(status=ListingStatus.LIVE).select_related("village", "taluk", "district")
 
 
+def newest_first(rows: QuerySet[Listing], cursor: str | None) -> tuple[list[Listing], str | None]:
+    """One page of posts and the link to the next page. The latest expiry is the most recent post."""
+    rows = rows.order_by("-expires_at", "-id")
+    if cursor:
+        value = _decode(cursor)
+        after_expiry, after_id = value.get("e"), value.get("i")
+        if not isinstance(after_expiry, str) or not isinstance(after_id, int):
+            raise ApiError(400, "invalid_cursor", "The page link is not valid")
+        try:
+            moment = parse_datetime(after_expiry)
+        except ValueError:
+            moment = None
+        if moment is None or moment.tzinfo is None:
+            raise ApiError(400, "invalid_cursor", "The page link is not valid")
+        rows = rows.filter(Q(expires_at__lt=moment) | Q(expires_at=moment, id__lt=after_id))
+    page = list[Listing](rows[: PAGE_SIZE + 1])
+    last = page[PAGE_SIZE - 1] if len(page) > PAGE_SIZE else None
+    link = _encode({"e": last.expires_at.isoformat(), "i": last.pk}) if last and last.expires_at else None
+    return page[:PAGE_SIZE], link
+
+
 def search(user: User, f: Filters) -> tuple[list[CardOut], str | None]:
     if f.by_distance and f.by_place:
         raise ApiError(400, "filter_conflict", "Filter by place or by distance, not both")
@@ -155,9 +177,9 @@ def search(user: User, f: Filters) -> tuple[list[CardOut], str | None]:
     if f.max_price_paise is not None:
         rows = rows.filter(price_paise__lte=f.max_price_paise)
 
-    cursor = _decode(f.cursor) if f.cursor else {}
     page: list[Listing]
     if f.by_distance:
+        cursor = _decode(f.cursor) if f.cursor else {}
         if f.latitude is None or f.longitude is None or f.radius_km not in RADII_KM:
             raise ApiError(
                 400, "invalid_distance", "Give latitude, longitude and a radius of 10, 25, 50 or 100 km"
@@ -183,24 +205,7 @@ def search(user: User, f: Filters) -> tuple[list[CardOut], str | None]:
         page = list[Listing](rows[offset : offset + PAGE_SIZE + 1])
         next_cursor = _encode({"offset": offset + PAGE_SIZE}) if len(page) > PAGE_SIZE else None
     else:
-        # Newest first: the post that went live most recently has the latest expiry.
-        rows = rows.order_by("-expires_at", "-id")
-        if cursor:
-            after_expiry, after_id = cursor.get("e"), cursor.get("i")
-            if not isinstance(after_expiry, str) or not isinstance(after_id, int):
-                raise ApiError(400, "invalid_cursor", "The page link is not valid")
-            from django.db.models import Q
-            from django.utils.dateparse import parse_datetime
-
-            moment = parse_datetime(after_expiry)
-            if moment is None:
-                raise ApiError(400, "invalid_cursor", "The page link is not valid")
-            rows = rows.filter(Q(expires_at__lt=moment) | Q(expires_at=moment, id__lt=after_id))
-        page = list[Listing](rows[: PAGE_SIZE + 1])
-        last = page[PAGE_SIZE - 1] if len(page) > PAGE_SIZE else None
-        next_cursor = (
-            _encode({"e": last.expires_at.isoformat(), "i": last.pk}) if last and last.expires_at else None
-        )
+        page, next_cursor = newest_first(rows, f.cursor)
 
     page = page[:PAGE_SIZE]
     favourites = set(

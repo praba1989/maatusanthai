@@ -2509,6 +2509,217 @@
         "title": "ProductPatch",
         "type": "object"
       },
+      "PublicCard": {
+        "properties": {
+          "age_months": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "animal_type_id": {
+            "type": "integer"
+          },
+          "breed_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "district_en": {
+            "type": "string"
+          },
+          "district_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "district_ta": {
+            "type": "string"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "milk_litres_per_day": {
+            "anyOf": [
+              {
+                "format": "decimal",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photo": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Photo"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sex": {
+            "type": "string"
+          },
+          "taluk_en": {
+            "type": "string"
+          },
+          "taluk_ta": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "animal_type_id",
+          "breed_id",
+          "sex",
+          "age_months",
+          "milk_litres_per_day",
+          "price_paise",
+          "district_id",
+          "taluk_en",
+          "taluk_ta",
+          "district_en",
+          "district_ta",
+          "photo"
+        ],
+        "title": "PublicCard",
+        "type": "object"
+      },
+      "PublicDetail": {
+        "properties": {
+          "card": {
+            "$ref": "#/components/schemas/PublicCard"
+          },
+          "description": {
+            "type": "string"
+          },
+          "has_health_paper": {
+            "type": "boolean"
+          },
+          "live_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "photos": {
+            "items": {
+              "$ref": "#/components/schemas/Photo"
+            },
+            "type": "array"
+          }
+        },
+        "required": [
+          "card",
+          "description",
+          "photos",
+          "has_health_paper",
+          "live_since"
+        ],
+        "title": "PublicDetail",
+        "type": "object"
+      },
+      "PublicGroup": {
+        "description": "How many animals of one type are for sale in one district.",
+        "properties": {
+          "animal_type_id": {
+            "type": "integer"
+          },
+          "count": {
+            "type": "integer"
+          },
+          "district_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "animal_type_id",
+          "district_id",
+          "count"
+        ],
+        "title": "PublicGroup",
+        "type": "object"
+      },
+      "PublicPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PublicCard"
+            },
+            "type": "array"
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "items",
+          "next_cursor"
+        ],
+        "title": "PublicPage",
+        "type": "object"
+      },
+      "PublicSitemapItem": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "live_since": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "live_since"
+        ],
+        "title": "PublicSitemapItem",
+        "type": "object"
+      },
       "QueueItem": {
         "properties": {
           "animal_type": {
@@ -7923,6 +8134,148 @@
         ]
       }
     },
+    "/public/animals": {
+      "get": {
+        "operationId": "get_public_animals",
+        "parameters": [
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter animal_type_id",
+            "in": "query",
+            "name": "animal_type_id",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter district_id",
+            "in": "query",
+            "name": "district_id",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter cursor",
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicPage"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/animals/{listing_id}": {
+      "get": {
+        "operationId": "get_public_animal",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter listing_id",
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PublicDetail"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/groups": {
+      "get": {
+        "operationId": "get_public_groups",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicGroup"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/public/sitemap": {
+      "get": {
+        "operationId": "get_public_sitemap",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PublicSitemapItem"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful response"
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
     "/sellers/{seller_id}/unlock": {
       "post": {
         "operationId": "post_unlock_seller",
@@ -8042,6 +8395,9 @@
     },
     {
       "name": "notifications"
+    },
+    {
+      "name": "public"
     }
   ]
 }

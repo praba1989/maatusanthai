@@ -1103,6 +1103,70 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/public/animals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_public_animals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/animals/{listing_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_public_animal"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_public_groups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/public/sitemap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_public_sitemap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/sellers/{seller_id}/unlock": {
         parameters: {
             query?: never;
@@ -1683,6 +1747,49 @@ export interface components {
             sort_order: number | null;
             /** @default null */
             starts_at: string | null;
+        };
+        /** PublicCard */
+        PublicCard: {
+            age_months: number | null;
+            animal_type_id: number;
+            breed_id: number | null;
+            district_en: string;
+            district_id: number | null;
+            district_ta: string;
+            id: number;
+            milk_litres_per_day: string | null;
+            photo: components["schemas"]["Photo"] | null;
+            price_paise: number | null;
+            sex: string;
+            taluk_en: string;
+            taluk_ta: string;
+        };
+        /** PublicDetail */
+        PublicDetail: {
+            card: components["schemas"]["PublicCard"];
+            description: string;
+            has_health_paper: boolean;
+            live_since: string | null;
+            photos: components["schemas"]["Photo"][];
+        };
+        /**
+         * PublicGroup
+         * @description How many animals of one type are for sale in one district.
+         */
+        PublicGroup: {
+            animal_type_id: number;
+            count: number;
+            district_id: number;
+        };
+        /** PublicPage */
+        PublicPage: {
+            items: components["schemas"]["PublicCard"][];
+            next_cursor: string | null;
+        };
+        /** PublicSitemapItem */
+        PublicSitemapItem: {
+            id: number;
+            live_since: string | null;
         };
         /** QueueItem */
         QueueItem: {
@@ -5199,6 +5306,110 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    get_public_animals: {
+        parameters: {
+            query?: {
+                /** @description Parameter animal_type_id */
+                animal_type_id?: number;
+                /** @description Parameter district_id */
+                district_id?: number;
+                /** @description Parameter cursor */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicPage"];
+                };
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_public_animal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter listing_id */
+                listing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicDetail"];
+                };
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_public_groups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicGroup"][];
+                };
+            };
+        };
+    };
+    get_public_sitemap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicSitemapItem"][];
+                };
             };
         };
     };
