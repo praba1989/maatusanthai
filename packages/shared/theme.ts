@@ -11,6 +11,11 @@ export const theme = {
     danger: '#B3261E', // horn red: errors, delete, reject only
     dangerTint: '#FBE6E4',
     background: '#F7F9F4',
+    cream: '#FBF6E8', // page background of the mobile app and the website; the admin panel uses `background`
+    mapArea: '#1F5C3F33', // primary, see-through: the area circle on the map
+    forest: '#12352A', // website only: dark first screen and steps
+    grass: '#3F8F4E', // website only: drawn grass, never behind text
+    soil: '#2C1C13', // website only: earth sections and footer
     surface: '#FFFFFF',
     text: '#1B241E',
     textMuted: '#536058',
@@ -32,9 +37,10 @@ export const theme = {
     heading: [18, 28],
     body: [16, 26],
     label: [14, 22], // smallest text allowed in the app
+    tab: [12, 18], // only the words under the icons of the bottom menu
   },
   space: [4, 8, 12, 16, 24, 32],
-  radius: { field: 8, card: 12, chip: 999 },
+  radius: { field: 8, card: 12, tile: 16, panel: 22, chip: 999 }, // tile and panel: mobile app and website
   touchTarget: 48,
 } as const;
 

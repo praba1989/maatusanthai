@@ -54,7 +54,7 @@ After Phase 5, do Phase 8 before 6 and 7 if you want to show the app to people e
 | Language | TypeScript with `strict` on for the apps; Python 3.12+ with strict type checking for the backend |
 | Mobile app | React Native CLI (no Expo), React Navigation, TanStack Query |
 | Admin panel | React, Vite, React Router, TanStack Query |
-| Public website | Astro with its Node server; no scripts in the browser |
+| Public website | Astro with its Node server; one small script for the animations, the pages work without it |
 | Backend | Django with Django Bolt (Rust HTTP server, msgspec validation), REST, OpenAPI |
 | Database | PostgreSQL with PostGIS, Django ORM and Django migrations |
 | Validation | msgspec structs in the backend are the source of truth. The apps use TypeScript types generated from the API's OpenAPI document, and Zod for their forms |
@@ -165,7 +165,11 @@ These rules are the source of truth. Put them in the backend and test them. The 
 - A user cannot unlock themselves.
 - Call, WhatsApp and visit requests are saved as enquiries.
 - A moderator can return a contact if the number is wrong or the animal was already sold when it was unlocked.
-- Buyers see the village and an approximate point. The exact pin is returned only after the seller accepts that buyer's visit request.
+- Before the buyer uses a contact for a seller, the API gives only the taluk, the district and an approximate point. It leaves out the village and the seller's name everywhere: lists, details, saved animals, enquiries and messages. Buyers cannot search by village.
+- While payments are on, a visit request needs that same contact. One contact gives the number, the name, the village and the right to ask for visits, for all of that seller's animals.
+- The exact pin is returned only after the seller accepts that buyer's visit request.
+- Distances in search are measured to the approximate point, never to the exact pin, so that searching from many places does not give the pin away.
+- The map shows a circle for the area, not a pin.
 
 ### Public website
 
@@ -478,7 +482,7 @@ These were picked during Phases 2 to 9 where this plan was silent. Each is a set
 | Approximate place shown to buyers | A point on a 0.02° grid (about 2 km), never the exact pin |
 | Browsing | Every buyer screen in the app needs login. The public website shows live posts without login (see Public website in section 3) |
 | Health papers | Buyers see only that a paper exists; staff open it with a signed link |
-| Visit requests | Need no contact unlock; one pending request per buyer and post |
+| Visit requests | Confirmed on 2026-12-24: need the seller's contact while payments are on, free while payments are off; one pending request per buyer and post |
 | Buyer phone | The seller does not see the buyer's phone number in enquiries |
 | Returned contact | After an admin returns a contact, unlocking that seller again uses a new contact |
 | Enquiry pushes | At most one push per enquiry kind per day |
@@ -502,7 +506,11 @@ Before public launch or taking payments:
 
 The look comes from a Tamil Nadu cattle market: neem leaves, turmeric, and bulls with painted horns at Mattu Pongal. It should feel trustworthy and local, and stay readable in bright sunlight. Animal photos are the main colour on every screen; the interface stays quiet around them.
 
-Put these values in `packages/shared/theme.ts`. The app and the admin panel both use them.
+The mobile app got a new layout on 2026-12-24 (rounded cards, warm background, bottom menu), with the same brand colours. `tab` is used only by the mobile app; `cream`, `tile` and `panel` by the app and the website.
+
+The website got a new design on 2026-12-24, after a reference the owner chose: a dark first screen with a large animal, drawn grass, torn earth edges and scroll animations. This is wanted, so the "no decorative animation" rule below is for the app and the admin panel. The website must stay complete without its script and still for people who ask for less motion. It never shows invented customer numbers or reviews.
+
+Put these values in `packages/shared/theme.ts`. The app, the website and the admin panel all use them.
 
 ```ts
 export const theme = {
@@ -515,9 +523,14 @@ export const theme = {
     danger: '#B3261E',        // horn red: errors, delete, reject only
     dangerTint: '#FBE6E4',
     background: '#F7F9F4',
+    cream: '#FBF6E8',         // page background of the mobile app and the website
+    mapArea: '#1F5C3F33',     // see-through green: the area circle on the map
     surface: '#FFFFFF',
     text: '#1B241E',
     textMuted: '#536058',
+    forest: '#12352A',        // website only: dark first screen and steps
+    grass: '#3F8F4E',         // website only: drawn grass, never behind text
+    soil: '#2C1C13',          // website only: earth sections and footer
     border: '#D5DDD6',        // dividers
     borderInput: '#7D8A82',   // form fields
   },
@@ -535,9 +548,10 @@ export const theme = {
     heading: [18, 28],
     body: [16, 26],
     label: [14, 22],          // smallest text allowed in the app
+    tab: [12, 18],            // only the words in the bottom menu
   },
   space: [4, 8, 12, 16, 24, 32],
-  radius: { field: 8, card: 12, chip: 999 },
+  radius: { field: 8, card: 12, tile: 16, panel: 22, chip: 999 },
   touchTarget: 48,
 } as const;
 ```
@@ -546,24 +560,28 @@ The text and background pairs above were checked for contrast, and all are above
 
 ### Buy and Sell views
 
-- **Buy:** neem green header with white text.
-- **Sell:** turmeric header with dark text.
+- **Buy:** the switch is neem green with white text.
+- **Sell:** the switch is turmeric with dark text.
 - The switch also shows the words வாங்க / Buy and விற்க / Sell, so colour is never the only sign.
 
 ### Logo
 
 The logo (chosen 2026-12-23) shows a bull, a handshake and the name. Use it only on white or a light background, because its green does not show on neem green. Small icons use only the bull and the orange line. The logo keeps its own green and orange; the interface keeps the theme colours.
 
-### Signature: the painted horn band
+### Main screens of the app
 
-A thin band of green, turmeric and red, like painted horns, 4 px high. Use it only on the splash screen, the login screen and plan cards. Do not repeat it on every screen.
+- **Bottom menu:** a rounded green bar on Home, Enquiries, Saved and Profile. A large turmeric plus in the middle posts an animal. It hides while the keyboard is open.
+- **Home, Buy view:** logo and messages, greeting, Buy / Sell switch, a banner to post an animal, animal types with small photos, then the animals. When the list moves up, only the line with filters and animal types stays.
+- **Home, Sell view:** three green boxes (live, posts left, enquiries), then the seller's posts.
+- **Animal details:** the button that shows the number, or calls, stays at the bottom of the screen.
 
 ### Main components
 
-- **Animal card:** large 4:3 photo, price on a turmeric tag, then breed, age, milk per day, village and distance. No more than two lines of details.
-- **Main button:** full width, green, 52 px high, with a clear verb such as Call seller or Post animal. One main button per screen.
+- **Animal card:** white card with a 4:3 photo, then breed, age, milk per day, taluk (the village after unlocking) and distance, and the price on a turmeric tag. No more than two lines of details. Two cards in a row on a phone, three on a small tablet, four on a large one; one less with very large text.
+- **Main button:** full width, turmeric with dark text, 54 px high, with a clear verb such as Call seller or Post animal. One main button per screen.
 - **Contact button:** shows what it costs before the tap, such as Uses 1 contact, 4 left.
-- **Animal type picker:** simple original line drawings of cow, bull, buffalo, goat and sheep, with the name below. No emoji.
+- **Card button:** green with white text, for the main action inside a card, such as Mark as sold.
+- **Animal type picker:** a round photo of a cow, bull, buffalo, goat or sheep, with the name. A type without a photo shows a simple line drawing. No emoji.
 - **Status chip:** coloured background with a word, never colour alone.
 - **Plan cards:** same layout for all plans, with quantity and price largest. Mark one as Popular at most.
 - **Empty screens:** one line saying what to do next, and a button.
@@ -579,7 +597,7 @@ Same colours and font, with denser spacing and 14 px body text. White background
 - Religious symbols or images of deities, so that every farmer feels welcome
 - Tamil text squeezed into one line; let labels wrap to two lines
 
-Use lining numerals for prices and quantities (`fontVariant: ['lining-nums']`), because the default numerals in this font are uneven in height.
+Use lining numerals for prices and quantities (`fontVariant: ['lining-nums', 'tabular-nums']`), because the default numerals in this font are uneven in height.
 
 Version 1 has a light theme only. Respect the phone's larger text setting and reduced motion.
 
@@ -595,6 +613,8 @@ The designs are in "MaatuSanthai main screens". Export each screen as PNG with S
 | `4-my-listings.png` | My listings, Sell view | 4 |
 | `5-plans.png` | Seller and buyer plans | 7 |
 | `6-admin-queue.png` | Admin approval queue | 3 |
+
+The mobile files are replaced by `docs/design/mobile-2026-12-24.png`, approved on that date.
 
 Add this line to the prompt of that phase: "Match the design in docs/design/. Ask before changing the layout." The other screens reuse the same parts.
 
