@@ -1,6 +1,9 @@
 package com.maatusanthai.app
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -23,5 +26,12 @@ class MainApplication : Application(), ReactApplication {
   override fun onCreate() {
     super.onCreate()
     loadReactNative(this)
+    // The server sends every push to the channel "default".
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+      getSystemService(NotificationManager::class.java)
+        .createNotificationChannel(
+          NotificationChannel("default", getString(R.string.app_name), NotificationManager.IMPORTANCE_HIGH)
+        )
+    }
   }
 }

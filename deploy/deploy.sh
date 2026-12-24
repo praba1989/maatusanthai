@@ -16,6 +16,8 @@ CURRENT="$(grep -E '^RELEASE=' deploy/.env | cut -d= -f2 || true)"
 echo "Deploying $RELEASE (now running: ${CURRENT:-nothing})"
 git checkout --quiet --detach "$RELEASE"
 
+mkdir -p deploy/secrets  # or Docker would create it, owned by root
+
 # Build the new images while the old ones keep serving.
 RELEASE="$RELEASE" "${COMPOSE[@]}" build api site web
 

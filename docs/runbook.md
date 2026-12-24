@@ -69,9 +69,16 @@ Values to fill in `deploy/app.env`:
 | `PUSH_PROVIDER`, `PAYMENT_PROVIDER` | `fake` until Firebase and Play are set up |
 | `ALERT_WEBHOOK_URL` | optional chat webhook for error alerts |
 
-The Firebase and Play service-account JSON files go in `deploy/secrets/` (ignored by git); point
-`FCM_SERVICE_ACCOUNT_FILE` and `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE` at `/run/secrets/...` and add a
-read-only volume for that folder to the `x-app` block when you get there.
+The Firebase and Play service-account JSON files go in `deploy/secrets/` on the server (ignored by git).
+The containers see that folder, read-only, as `/run/secrets`. For Firebase (project `newagent-5d277`),
+save the key as `deploy/secrets/firebase.json`, run `chmod 644` on it (the app runs as another user in
+the container) and set in `deploy/app.env`:
+
+```
+PUSH_PROVIDER=fcm
+FCM_PROJECT_ID=newagent-5d277
+FCM_SERVICE_ACCOUNT_FILE=/run/secrets/firebase.json
+```
 
 ## 4. First deploy
 

@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 
 import { api, refreshOnce, setLoggedOutHandler, unwrap, type Schemas } from './lib/api';
 import { loadJson, remove, saveJson } from './lib/storage';
+import { forgetPush } from './lib/usePush';
 import { getRefreshToken, setAccessToken, setRefreshToken } from './lib/tokens';
 
 type Me = Schemas['MeOut'];
@@ -69,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [setUser]);
 
   const signOut = useCallback(async () => {
+    await forgetPush();
     const token = await getRefreshToken();
     if (token) {
       try {

@@ -1,9 +1,8 @@
 /**
  * Push messages (Firebase Cloud Messaging), behind a small interface.
  *
- * Firebase needs google-services.json from the project's Firebase console, so this build
- * uses `noPush`. docs/mobile-billing-and-push.md lists the steps. The app still shows every
- * message in the Messages screen, which reads them from the server.
+ * index.js plugs in Firebase on Android (firebasePush.android.ts). Elsewhere `noPush` is used:
+ * the app still shows every message in the Messages screen, which reads them from the server.
  */
 export interface PushClient {
   /** Asks for permission (Android 13+) and returns the device token, or null. */

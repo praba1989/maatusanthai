@@ -9,6 +9,8 @@ x-logging: &logging
 x-app: &app
   image: maatusanthai-api:${RELEASE:?set RELEASE in deploy/.env}
   env_file: app.env
+  # Key files of Firebase and Play (docs/runbook.md, section 3). Never in Git or in the image.
+  volumes: ["./secrets:/run/secrets:ro"]
   restart: unless-stopped
   logging: *logging
   depends_on:

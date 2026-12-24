@@ -11,3 +11,8 @@ overrides:
   react: 19.3.0
   react-dom: 19.3.0
   react-test-renderer: 19.3.0
+
+# Come with React Native Firebase; their install scripts are only for web apps and version checks.
+allowBuilds:
+  '@firebase/util': false
+  protobufjs: false

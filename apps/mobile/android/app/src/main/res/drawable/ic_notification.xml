@@ -1,0 +1,5 @@
+<!-- Android shows only the shape, in one colour. The same bell as in the app. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
+    <path android:fillColor="#FFFFFFFF" android:pathData="M6,16V11a6,6 0 0 1 12,0v5l2,2H4zM10,20h4a2,2 0 0 1 -4,0z" />
+</vector>

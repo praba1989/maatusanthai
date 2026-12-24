@@ -8,20 +8,19 @@ API, Real-time developer notifications) is done and tested with fakes.
 
 ## Push (Firebase Cloud Messaging)
 
-1. Create a Firebase project and add an Android app with the package name from
-   `apps/mobile/android/app/build.gradle` (`applicationId`).
-2. Download `google-services.json` into `apps/mobile/android/app/`. It is in `.gitignore`.
-3. Install the React Native Firebase modules (check their current docs first):
-   `pnpm --filter @maatusanthai/mobile add @react-native-firebase/app @react-native-firebase/messaging`
-   and add the Google services Gradle plugin as their Android setup page says.
-4. Write `createFirebasePush()` in `src/adapters/push.ts` that implements `PushClient`:
-   * `register`: ask `POST_NOTIFICATIONS` permission (Android 13+), then `messaging().getToken()`.
-   * `onOpen`: `messaging().onNotificationOpenedApp(m => handler(m.data))`.
-   * `initialData`: `messaging().getInitialNotification()` → its `data`.
-   Call `setPushClient(createFirebasePush())` in `index.js` before `AppRegistry.registerComponent`.
-5. Server: in Firebase, create a service account key with the *Firebase Cloud Messaging API* role.
-   Put the file on the server (`deploy/secrets/`) and fill `PUSH_PROVIDER=fcm`, `FCM_PROJECT_ID`,
-   `FCM_SERVICE_ACCOUNT_FILE`.
+The app side is done: `src/adapters/firebasePush.android.ts`, plugged in by `index.js`. iOS has no push.
+
+1. App: `google-services.json` from Firebase (package `com.maatusanthai.app`) goes in
+   `apps/mobile/android/app/`. It is in `.gitignore`; keep a copy. A build without it gets no push.
+2. Server: in Firebase, Project settings → Service accounts → Generate new private key. This file is a
+   secret: put it on the server in `deploy/secrets/`, never in Git or a chat, and fill
+   `PUSH_PROVIDER=fcm`, `FCM_PROJECT_ID` and `FCM_SERVICE_ACCOUNT_FILE`.
+3. Test on a real Android phone: allow messages, send one, tap it with the app open, in the background and closed.
+
+iOS, after the Android pilot: `GoogleService-Info.plist` is kept in `apps/mobile/ios/` (in `.gitignore`), but not
+used yet. It then needs a paid Apple Developer account, an APNs key uploaded in Firebase, the file added to the
+Xcode project, the two `ios: null` lines removed from `react-native.config.js`, an iOS version of
+`firebasePush`, and the right `platform` in `usePush.ts`.
 
 Push data keys the server sends (`screen`, `listing_id`, `enquiry_id`, `view`) are turned into
 screens by `src/lib/routing.ts`, which has tests.
