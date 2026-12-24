@@ -50,7 +50,7 @@ const jsonLd =
       {content.intro && (page !== 'contact' || business.email) && <p class="lead">{content.intro}</p>}
       {
         content.sections.map((section) => (
-          <section>
+          <section id={'id' in section ? section.id : undefined}>
             <h2>{section.heading}</h2>
             {section.body.length === 1 ? <p>{section.body[0]}</p> : <ul>{section.body.map((line) => <li>{line}</li>)}</ul>}
           </section>

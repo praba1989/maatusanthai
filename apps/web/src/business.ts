@@ -17,7 +17,7 @@ export interface Business {
 export const business: Business = {
   legalName: 'MaatuSanthai',
   address: 'Chennai',
-  email: null,
+  email: 'support@maatusanthai.com',
   phone: null,
   grievanceOfficer: null,
   playStoreUrl: null,

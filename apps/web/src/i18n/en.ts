@@ -109,7 +109,7 @@ export const en = {
     sellTitle: 'Have an animal to sell?',
     sellIntro: 'Post it from your phone in Tamil or English. Buyers contact you directly.',
     sellMore: 'How selling works',
-    trustTitle: 'What we do to keep the market honest',
+    trustTitle: 'Why MaatuSanthai?',
     trust: [
       { heading: 'A person checks every post', body: 'Photos and details are looked at before buyers see them.' },
       {
@@ -120,7 +120,18 @@ export const en = {
         heading: 'Not for slaughter',
         body: 'Sellers must declare that the animal is over six months old, fit and not sold for slaughter.',
       },
+      {
+        heading: 'We ask every week if it is still for sale',
+        body: 'If the seller does not answer within two days, we hide the post. You waste fewer calls on sold animals.',
+      },
+      { heading: 'Free for now', body: 'Looking, posting and contacting sellers cost nothing right now.' },
+      { heading: 'You deal directly', body: 'Buyer and seller agree on the price themselves. We never hold your money.' },
     ],
+    broker: {
+      title: 'Are you a broker?',
+      body: 'Post animals for the sellers you know, with their permission. Their names and numbers are not shown to buyers.',
+      more: 'How it works for brokers',
+    },
   },
   install: {
     title: 'How to use the app',
@@ -213,6 +224,7 @@ export const en = {
             'A person checks your post, usually within a day. If something needs to change, the app tells you what.',
             'When it is approved, buyers can see it for 30 days. You can mark the animal as sold at any time.',
             'Buyers call you, send a WhatsApp message or ask to visit. They see the exact place only after you accept the visit.',
+            'Every 7 days the app asks if the animal is still for sale. If you do not answer within 2 days, buyers stop seeing the post until you say yes.',
           ],
         },
         {
@@ -222,6 +234,25 @@ export const en = {
             'Animals sold for slaughter.',
             'Animals that are not yours, unless the owner has given you permission.',
             'Phone numbers in the photos, video or description.',
+          ],
+        },
+        {
+          heading: 'Before you hand over the animal',
+          body: [
+            'Check your own bank account or UPI app to see that the money has arrived. A screenshot or a message on the buyer’s phone is not proof.',
+            'You never need to enter your UPI PIN, scan a QR code or pay a fee to receive money.',
+            'If a buyer says they sent too much and asks for some back, check your account first.',
+          ],
+        },
+        {
+          id: 'broker',
+          heading: 'If you are a broker',
+          body: [
+            'Choose “Broker” when you register in the app. It is free for now.',
+            'Add the sellers you know, with their permission, and post their animals for them.',
+            'Buyers see your number, not the seller’s. The post says that a broker is selling the animal.',
+            'Enter the owner’s price and your margin. Buyers see only the total.',
+            'You can also keep a post private, only for your own records.',
           ],
         },
       ],
@@ -316,7 +347,7 @@ export const en = {
         },
         {
           heading: 'How long does a post stay?',
-          body: ['30 days from the day it is approved, or until the seller marks the animal as sold.'],
+          body: ['30 days from the day it is approved, or until the seller marks the animal as sold. Every 7 days we ask the seller if it is still for sale, and hide the post if there is no answer within 2 days.'],
         },
         {
           heading: 'Does MaatuSanthai guarantee the animal?',

@@ -98,6 +98,7 @@ const jsonLd = {
     </div>
     <img class="promise-cow" src="/images/cut-cow.webp" width="1000" height="650" alt="" loading="lazy" decoding="async" />
     <div class="promise-hill">
+      <h2 class="wrap" data-words>{t.home.trustTitle}</h2>
       <dl class="wrap trust">
         {t.home.trust.map((item) => <div data-rise><dt>{item.heading}</dt><dd>{item.body}</dd></div>)}
       </dl>
@@ -141,6 +142,12 @@ const jsonLd = {
           <p>{t.home.sellIntro}</p>
           <a class="button dark" href={path(lang, 'sell')}>{t.home.sellMore}<Arrow /></a>
           <img src="/images/cut-buffalo.webp" width="800" height="881" alt="" loading="lazy" decoding="async" />
+        </div>
+        <div class="way way-broker" data-rise>
+          <h3>{t.home.broker.title}</h3>
+          <p>{t.home.broker.body}</p>
+          <a class="button accent" href={`${path(lang, 'sell')}#broker`}>{t.home.broker.more}<Arrow /></a>
+          <img src="/images/cut-pair.webp" width="1000" height="378" alt="" loading="lazy" decoding="async" />
         </div>
       </div>
       <div class="find">

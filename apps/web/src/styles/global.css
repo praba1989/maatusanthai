@@ -122,7 +122,8 @@ a:hover { text-decoration-thickness: 2px; }
 .promise { position: relative; background: var(--color-accent); color: var(--color-onAccent); overflow: hidden; }
 .promise-text { position: relative; z-index: 1; display: grid; justify-items: center; gap: 1.25rem; padding-top: clamp(3rem, 7vw, 5.5rem); text-align: center; }
 .promise .tag::before { background: var(--color-primary); }
-.promise h2 { max-width: 24ch; }
+.promise-text h2 { max-width: 24ch; }
+.promise-hill h2 { max-width: none; }
 .promise-cow { position: relative; width: min(38rem, 88%); height: auto; margin: 2rem auto -3.5rem; }
 .promise-hill { position: relative; background: var(--color-primary); color: var(--color-onPrimary); }
 .promise-hill { padding-block: clamp(5rem, 9vw, 8rem) clamp(6rem, 10vw, 8rem); border-radius: 100% 0 0 0 / clamp(3rem, 9vw, 9rem) 0 0 0; }
@@ -169,6 +170,13 @@ a:hover { text-decoration-thickness: 2px; }
   .way-buy img { width: 58%; }
   .way-sell img { width: 46%; }
   .way p { max-width: 55%; }
+}
+.way-broker { padding-bottom: 9.5rem; background: var(--color-forest); color: var(--color-onPrimary); }
+.way-broker img { width: min(88%, 20rem); right: 1.5rem; }
+@media (min-width: 48rem) {
+  .way-broker { grid-column: 1 / -1; min-height: 0; padding-bottom: 2rem; }
+  .way-broker p { max-width: 48%; }
+  .way-broker img { width: min(44%, 30rem); }
 }
 .find { padding-block: clamp(3rem, 7vw, 5rem) 7.5rem; }
 .find > p { margin-top: 0.5rem; }
@@ -243,6 +251,10 @@ a:hover { text-decoration-thickness: 2px; }
 .soil::before { z-index: 1; }
 .soil-head { display: flex; align-items: center; justify-content: space-between; gap: 1.5rem; margin-bottom: 1.5rem; }
 .soil .card { color: var(--color-text); }
+/* This section uses the whole width of the screen; the row of animals runs to both edges. */
+.soil { --side: clamp(1.25rem, 3vw, 3rem); }
+.soil .wrap { width: auto; margin-inline: var(--side); }
+.soil .rail .cards { margin-inline: calc(-1 * var(--side)); padding-inline: var(--side); scroll-padding-inline: var(--side); }
 .rail { margin-block: 1rem 1.75rem; }
 .rail .cards { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: min(80%, 20rem); overflow-x: auto; scroll-snap-type: x proximity; padding-block: 4px 1rem; scrollbar-color: var(--color-accent) transparent; }
 .rail .card { scroll-snap-align: start; }
@@ -282,7 +294,7 @@ details p { max-width: 38rem; padding-bottom: 1.1rem; }
 @media (min-width: 56rem) { .questions { grid-template-columns: 1fr 1.6fr; } }
 .soon { font-weight: 700; }
 dt { font-weight: 700; }
-.trust { display: grid; gap: 1.5rem 2.5rem; }
+.trust { display: grid; gap: 1.5rem 2.5rem; margin-top: 2rem; }
 .trust dt { font-size: 1.1875rem; margin-bottom: 0.25rem; }
 @media (min-width: 48rem) { .trust { grid-template-columns: repeat(3, 1fr); } }
 
@@ -322,7 +334,7 @@ dt { font-weight: 700; }
 /* Text pages */
 .prose { max-width: 42rem; padding-bottom: 3.5rem; }
 .prose h1 { margin-bottom: 1rem; }
-.prose section { margin-top: 2rem; }
+.prose section { margin-top: 2rem; scroll-margin-top: 6rem; }
 .prose section h2, .prose > h2 { margin-bottom: 0.5rem; font-size: 1.375rem; }
 .prose section li { position: relative; padding-left: 1.4rem; }
 .prose section li + li { margin-top: 0.5rem; }
