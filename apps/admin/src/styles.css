@@ -167,3 +167,15 @@ tr.muted td { color: var(--color-textMuted); }
 .status-rejected { background: var(--status-rejected-bg); color: var(--status-rejected-text); }
 .card { background: var(--color-surface); border: 1px solid var(--color-border); border-radius: var(--radius-card); padding: var(--space-3); }
 main { padding: var(--space-3) var(--space-4); }
+
+/* Phones: wide tables slide inside their own area, and the menu is one sliding line. */
+.table-scroll { overflow-x: auto; }
+@media (max-width: 600px) {
+  main { padding: var(--space-3); }
+  .topbar { flex-wrap: wrap; gap: var(--space-2); padding: var(--space-2) var(--space-3); }
+  .topbar .logo { height: 36px; }
+  .sidenav { flex-wrap: nowrap; overflow-x: auto; }
+  .sidenav a { flex: none; }
+  .table td button { margin-bottom: var(--space-1); }
+  .gallery img { width: 100%; height: auto; }
+}

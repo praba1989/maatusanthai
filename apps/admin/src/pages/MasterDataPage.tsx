@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import { api, useAuth } from '../auth';
-import { ErrorNotice, Loading, Table } from '../components';
+import { ConfirmButton, ErrorNotice, Loading, Table } from '../components';
 import { useI18n } from '../i18n';
 import { unwrap } from '../query';
 
@@ -76,6 +76,7 @@ export function MasterDataPage() {
           </button>
         ))}
       </div>
+      {toggle.isError && <ErrorNotice />}
       {current.isPending && <Loading />}
       {current.isError && <ErrorNotice onRetry={() => void current.refetch()} />}
       {current.data && (
@@ -91,9 +92,7 @@ export function MasterDataPage() {
               <td>{item.active ? t.admin.common.yes : t.admin.common.no}</td>
               <td>
                 {canEdit && (
-                  <button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate(item)}>
-                    {item.active ? t.admin.common.turnOff : t.admin.common.turnOn}
-                  </button>
+                  <ConfirmButton label={item.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={toggle.isPending} onYes={() => toggle.mutate(item)} />
                 )}
               </td>
             </tr>

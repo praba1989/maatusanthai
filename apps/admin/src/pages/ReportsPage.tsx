@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { api } from '../auth';
-import { Empty, ErrorNotice, Loading, StatusChip, Table } from '../components';
+import { ConfirmButton, Empty, ErrorNotice, Loading, StatusChip, Table } from '../components';
 import { useI18n } from '../i18n';
 import { unwrap } from '../query';
 
@@ -31,7 +31,9 @@ export function ReportsPage() {
   const date = (iso: string) => new Date(iso).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN', { timeZone: 'Asia/Kolkata' });
   const busy = resolve.isPending || giveBack.isPending;
   return (
-    <Table head={[t.admin.field.time, '#', t.admin.field.status, t.admin.reports.reason, '']}>
+    <div>
+      {(resolve.isError || giveBack.isError) && <ErrorNotice />}
+      <Table head={[t.admin.field.time, '#', t.admin.field.status, t.admin.reports.reason, '']}>
       {rows.map((r) => (
         <tr key={r.id}>
           <td>{date(r.created_at)}</td>
@@ -44,28 +46,23 @@ export function ReportsPage() {
             {r.note && <small> · {r.note}</small>}
           </td>
           <td>
-            <button type="button" disabled={busy} onClick={() => resolve.mutate({ id: r.id, status: 'actioned' })}>
-              {t.admin.reports.actioned}
-            </button>
-            <button type="button" disabled={busy} onClick={() => resolve.mutate({ id: r.id, status: 'dismissed' })}>
-              {t.admin.reports.dismiss}
-            </button>
+            <ConfirmButton label={t.admin.reports.actioned} disabled={busy} onYes={() => resolve.mutate({ id: r.id, status: 'actioned' })} />
+            <ConfirmButton label={t.admin.reports.dismiss} disabled={busy} onYes={() => resolve.mutate({ id: r.id, status: 'dismissed' })} />
             {r.unlock_id !== null && (r.reason === 'wrong_number' || r.reason === 'sold') && (
-              <button
-                type="button"
+              <ConfirmButton
+                label={t.admin.reports.returnContact}
                 className="danger"
                 disabled={busy}
-                onClick={() =>
+                onYes={() =>
                   r.unlock_id !== null &&
                   giveBack.mutate({ unlockId: r.unlock_id, reason: r.reason === 'sold' ? 'already_sold' : 'wrong_number' })
                 }
-              >
-                {t.admin.reports.returnContact}
-              </button>
+              />
             )}
           </td>
         </tr>
       ))}
-    </Table>
+      </Table>
+    </div>
   );
 }

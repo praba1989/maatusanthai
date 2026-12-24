@@ -1,5 +1,5 @@
 import { fill } from '@maatusanthai/shared';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { useI18n } from './i18n';
 
@@ -30,6 +30,39 @@ export function ErrorNotice({ onRetry, message }: { onRetry?: () => void; messag
   );
 }
 
+/** A button that asks "are you sure?" in its place, and acts only after Yes. */
+export function ConfirmButton({ label, onYes, className, disabled }: { label: string; onYes: () => void; className?: string; disabled?: boolean }) {
+  const { t } = useI18n();
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button type="button" className={className} disabled={disabled} onClick={() => setAsking(true)}>
+        {label}
+      </button>
+    );
+  }
+  const question = fill(t.admin.common.sure, { action: label });
+  return (
+    <div role="dialog" aria-label={question}>
+      <p className="notice">{question}</p>
+      <button
+        type="button"
+        className="primary"
+        disabled={disabled}
+        onClick={() => {
+          setAsking(false);
+          onYes();
+        }}
+      >
+        {t.admin.common.yes}
+      </button>
+      <button type="button" onClick={() => setAsking(false)}>
+        {t.admin.common.no}
+      </button>
+    </div>
+  );
+}
+
 export function Empty({ children }: { children: ReactNode }) {
   return <p className="empty">{children}</p>;
 }
@@ -41,15 +74,17 @@ export function Hours({ hours }: { hours: number }) {
 
 export function Table({ head, children }: { head: string[]; children: ReactNode }) {
   return (
-    <table className="table">
-      <thead>
-        <tr>
-          {head.map((h) => (
-            <th key={h}>{h}</th>
-          ))}
-        </tr>
-      </thead>
-      <tbody>{children}</tbody>
-    </table>
+    <div className="table-scroll">
+      <table className="table">
+        <thead>
+          <tr>
+            {head.map((h) => (
+              <th key={h}>{h}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
   );
 }

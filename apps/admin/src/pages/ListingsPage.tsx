@@ -6,6 +6,7 @@ import { api } from '../auth';
 import { Empty, ErrorNotice, Loading, StatusChip, Table } from '../components';
 import { useI18n } from '../i18n';
 import { unwrap } from '../query';
+import { showOnScreen } from '../scroll';
 import { ListingDetail } from './QueuePage';
 
 const STATUSES = ['', 'pending', 'awaiting_plan', 'live', 'on_hold', 'sold', 'draft', 'removed', 'closed'] as const;
@@ -16,6 +17,8 @@ export function ListingsPage() {
   const client = useQueryClient();
   const [status, setStatus] = useState<string>('');
   const [open, setOpen] = useState<number | null>(null);
+  const [removing, setRemoving] = useState<number | null>(null);
+  const [note, setNote] = useState('');
 
   const pages = useInfiniteQuery({
     queryKey: ['listings', status],
@@ -35,7 +38,8 @@ export function ListingsPage() {
   });
   const remove = useMutation({
     mutationFn: (id: number) =>
-      unwrap(api.POST('/admin/listings/{listing_id}/remove', { params: { path: { listing_id: id } }, body: { note: '' } })),
+      unwrap(api.POST('/admin/listings/{listing_id}/remove', { params: { path: { listing_id: id } }, body: { note: note.trim() } })),
+    onSuccess: () => setRemoving(null),
     onSettled: () => {
       void client.invalidateQueries({ queryKey: ['listings'] });
       void client.invalidateQueries({ queryKey: ['listing'] });
@@ -74,8 +78,8 @@ export function ListingsPage() {
                   {t.admin.queue.open}
                 </button>
                 {REMOVABLE.has(r.status) && (
-                  <button type="button" className="danger" disabled={remove.isPending} onClick={() => remove.mutate(r.id)}>
-                    {t.admin.status.removed}
+                  <button type="button" className="danger" disabled={remove.isPending} onClick={() => { setNote(''); setRemoving(r.id); }}>
+                    {t.admin.queue.remove}
                   </button>
                 )}
               </td>
@@ -88,8 +92,26 @@ export function ListingsPage() {
           {t.admin.common.loadMore}
         </button>
       )}
+      {removing !== null && (
+        <div className="card" role="dialog" aria-label={t.admin.queue.removeConfirm} ref={showOnScreen}>
+          <p className="notice">
+            #{removing}: {t.admin.queue.removeConfirm}
+          </p>
+          <label>
+            {t.admin.queue.removeNote}
+            <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
+          </label>
+          <button type="button" className="danger" disabled={remove.isPending} onClick={() => remove.mutate(removing)}>
+            {t.admin.common.yes}
+          </button>
+          <button type="button" onClick={() => setRemoving(null)}>
+            {t.admin.common.no}
+          </button>
+          {remove.isError && <ErrorNotice />}
+        </div>
+      )}
       {open !== null && detail.data && (
-        <div className="card">
+        <div className="card" ref={showOnScreen}>
           <ListingDetail listing={detail.data} />
         </div>
       )}

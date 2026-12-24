@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import { api } from '../auth';
-import { ErrorNotice, Loading, Table } from '../components';
+import { ConfirmButton, ErrorNotice, Loading, Table } from '../components';
 import { useI18n } from '../i18n';
 import { unwrap } from '../query';
 
@@ -38,6 +38,7 @@ export function StaffPage() {
   const roleName = (r: string) => (r === 'super_admin' ? t.admin.staff.superAdmin : t.admin.staff.moderator);
   return (
     <div>
+      {toggle.isError && <ErrorNotice />}
       {list.isPending && <Loading />}
       {list.isError && <ErrorNotice onRetry={() => void list.refetch()} />}
       {list.data && (
@@ -49,9 +50,7 @@ export function StaffPage() {
               <td>{roleName(s.role)}</td>
               <td>{s.active ? t.admin.common.yes : t.admin.common.no}</td>
               <td>
-                <button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate({ id: s.id, active: !s.active })}>
-                  {s.active ? t.admin.common.turnOff : t.admin.common.turnOn}
-                </button>
+                <ConfirmButton label={s.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={toggle.isPending} onYes={() => toggle.mutate({ id: s.id, active: !s.active })} />
               </td>
             </tr>
           ))}

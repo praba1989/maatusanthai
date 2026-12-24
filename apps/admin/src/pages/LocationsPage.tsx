@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { api, useAuth } from '../auth';
-import { Empty, ErrorNotice, Loading, Table } from '../components';
+import { ConfirmButton, Empty, ErrorNotice, Loading, Table } from '../components';
 import { useI18n } from '../i18n';
 import { unwrap } from '../query';
 
@@ -48,6 +48,7 @@ export function LocationsPage() {
           </button>
         ))}
       </nav>
+      {toggle.isError && <ErrorNotice />}
       {places.isPending && <Loading />}
       {places.isError && <ErrorNotice onRetry={() => void places.refetch()} />}
       {places.data?.length === 0 && <Empty>{t.common.empty}</Empty>}
@@ -72,9 +73,7 @@ export function LocationsPage() {
               <td>{p.active ? t.admin.common.yes : t.admin.common.no}</td>
               <td>
                 {staff?.role === 'super_admin' && (
-                  <button type="button" disabled={toggle.isPending} onClick={() => toggle.mutate(p)}>
-                    {p.active ? t.admin.common.turnOff : t.admin.common.turnOn}
-                  </button>
+                  <ConfirmButton label={p.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={toggle.isPending} onYes={() => toggle.mutate(p)} />
                 )}
               </td>
             </tr>

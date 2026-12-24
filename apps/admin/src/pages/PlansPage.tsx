@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import { api } from '../auth';
-import { ErrorNotice, Loading, StatusChip, Table } from '../components';
+import { ConfirmButton, ErrorNotice, Loading, StatusChip, Table } from '../components';
 import { useI18n } from '../i18n';
 import { unwrap } from '../query';
 
@@ -66,22 +66,18 @@ function PlanRow({ row }: { row: AdminProduct }) {
       </td>
       <td>{row.sold}</td>
       <td>
-        <button
-          type="button"
+        <ConfirmButton
+          label={t.admin.common.save}
           className="primary"
-          disabled={save.isPending}
-          onClick={() => save.mutate({ price_paise: Math.round(Number(price) * 100), quantity: Number(quantity) })}
-        >
-          {t.admin.common.save}
-        </button>
+          disabled={save.isPending || price === '' || quantity === ''}
+          onYes={() => save.mutate({ price_paise: Math.round(Number(price) * 100), quantity: Number(quantity) })}
+        />
         {!p.is_free && (
           <button type="button" disabled={save.isPending} onClick={() => save.mutate({ popular: !p.popular })}>
             {t.admin.plans.popular}: {p.popular ? t.admin.common.yes : t.admin.common.no}
           </button>
         )}
-        <button type="button" disabled={save.isPending} onClick={() => save.mutate({ active: !row.active })}>
-          {row.active ? t.admin.common.turnOff : t.admin.common.turnOn}
-        </button>
+        <ConfirmButton label={row.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={save.isPending} onYes={() => save.mutate({ active: !row.active })} />
         {save.isError && <ErrorNotice />}
       </td>
     </tr>

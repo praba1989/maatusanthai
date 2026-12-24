@@ -32,6 +32,10 @@ export const en = {
     },
     login: { heading: 'Staff login', email: 'Email', password: 'Password', submit: 'Log in', failed: 'Email or password is wrong' },
     queue: {
+      remove: 'Remove',
+      approveConfirm: 'Approve this post?',
+      removeConfirm: 'Remove this post? Buyers will no longer see it, and it cannot be put back.',
+      removeNote: 'Reason (kept in our records)',
       empty: 'No posts are waiting. Check again later.',
       newPost: 'New post',
       edit: 'Changes',
@@ -81,6 +85,7 @@ export const en = {
     common: {
       save: 'Save',
       add: 'Add',
+      sure: '{action}: are you sure?',
       turnOff: 'Turn off',
       turnOn: 'Turn on',
       loadMore: 'Load more',

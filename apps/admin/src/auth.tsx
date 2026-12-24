@@ -1,6 +1,6 @@
 import type { ApiPaths } from '@maatusanthai/shared';
 import createClient from 'openapi-fetch';
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 import { API_URL } from './env';
 
@@ -19,8 +19,18 @@ export interface StaffInfo {
 
 let accessToken: string | null = null;
 let refreshing: Promise<boolean> | null = null;
+/** Set by AuthProvider: shows the login page when the session has ended. */
+let onSessionEnd: () => void = () => undefined;
 
-async function refreshTokens(): Promise<boolean> {
+/** A refresh token works only once, so everyone who needs a new one waits for the same request. */
+function refreshTokens(): Promise<boolean> {
+  refreshing ??= requestTokens().finally(() => {
+    refreshing = null;
+  });
+  return refreshing;
+}
+
+async function requestTokens(): Promise<boolean> {
   const token = sessionStorage.getItem(REFRESH_KEY);
   if (!token) return false;
   const response = await fetch(`${API_URL}/admin/auth/refresh`, {
@@ -45,10 +55,10 @@ async function authFetch(input: Request): Promise<Response> {
   if (accessToken) input.headers.set('Authorization', `Bearer ${accessToken}`);
   const response = await fetch(input);
   if (response.status !== 401 || input.url.includes('/admin/auth/')) return response;
-  refreshing ??= refreshTokens().finally(() => {
-    refreshing = null;
-  });
-  if (!(await refreshing)) return response;
+  if (!(await refreshTokens())) {
+    if (!sessionStorage.getItem(REFRESH_KEY)) onSessionEnd();
+    return response;
+  }
   retry.headers.set('Authorization', `Bearer ${accessToken ?? ''}`);
   return fetch(retry);
 }
@@ -68,6 +78,13 @@ const AuthContext = createContext<Auth | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [staff, setStaff] = useState<StaffInfo | null>(null);
   const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    onSessionEnd = () => setStaff(null);
+    return () => {
+      onSessionEnd = () => undefined;
+    };
+  }, []);
 
   const loadMe = useCallback(async () => {
     const { data } = await api.GET('/admin/auth/me');

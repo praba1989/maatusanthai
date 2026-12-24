@@ -6,6 +6,7 @@ import { api } from '../auth';
 import { Empty, ErrorNotice, Hours, Loading } from '../components';
 import { useI18n } from '../i18n';
 import { ApiFailure, unwrap } from '../query';
+import { showOnScreen } from '../scroll';
 
 type QueueItem = ApiComponents['schemas']['QueueItem'];
 type Detail = ApiComponents['schemas']['AdminListingOut'];
@@ -15,7 +16,8 @@ export function QueuePage() {
   const { t } = useI18n();
   const client = useQueryClient();
   const [index, setIndex] = useState(0);
-  const [rejecting, setRejecting] = useState(false);
+  // Which post the open question is about. If the list moves to another post, the question closes.
+  const [asking, setAsking] = useState<{ id: number; what: 'approve' | 'reject' } | null>(null);
   const [note, setNote] = useState('');
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -44,7 +46,7 @@ export function QueuePage() {
       if (error instanceof ApiFailure && error.code === 'already_decided') setNotice(t.admin.queue.decidedByOther);
       else if (error) setNotice(t.common.error);
       else setNotice(null);
-      setRejecting(false);
+      setAsking(null);
       setNote('');
       void client.invalidateQueries({ queryKey: ['queue'] });
       void client.invalidateQueries({ queryKey: ['dashboard'] });
@@ -67,6 +69,8 @@ export function QueuePage() {
     onSettled: (_data, error) => done(error),
   });
   const busy = approve.isPending || reject.isPending;
+  const open = asking !== null && asking.id === current?.listing_id ? asking.what : null;
+  const rejecting = open === 'reject';
 
   useEffect(() => {
     function onKey(event: KeyboardEvent) {
@@ -76,9 +80,9 @@ export function QueuePage() {
       const key = event.key.toLowerCase();
       if (key === 'j') setIndex((i) => Math.min(i + 1, items.length - 1));
       else if (key === 'k') setIndex((i) => Math.max(i - 1, 0));
-      else if (key === 'a') approve.mutate(current.listing_id);
-      else if (key === 'r') setRejecting(true);
-      else if (key === 'escape') setRejecting(false);
+      else if (key === 'a') setAsking({ id: current.listing_id, what: 'approve' });
+      else if (key === 'r') setAsking({ id: current.listing_id, what: 'reject' });
+      else if (key === 'escape') setAsking(null);
       else if (rejecting && /^[1-9]$/.test(key)) {
         const reason = reasons.data?.[Number(key) - 1];
         if (reason) reject.mutate({ id: current.listing_id, reasonId: reason.id });
@@ -134,16 +138,29 @@ export function QueuePage() {
           {detail.data && <ListingDetail listing={detail.data} />}
 
           <div className="actions">
-            <button type="button" className="primary" disabled={busy} onClick={() => approve.mutate(current.listing_id)}>
+            <button type="button" className="primary" disabled={busy} onClick={() => setAsking({ id: current.listing_id, what: 'approve' })}>
               {t.admin.queue.approve} (A)
             </button>
-            <button type="button" className="danger" disabled={busy} onClick={() => setRejecting(true)}>
+            <button type="button" className="danger" disabled={busy} onClick={() => setAsking({ id: current.listing_id, what: 'reject' })}>
               {t.admin.queue.reject} (R)
             </button>
           </div>
 
+          {open === 'approve' && (
+            <div className="card" role="dialog" aria-label={t.admin.queue.approveConfirm} ref={showOnScreen}>
+              <p className="notice">
+                #{current.listing_id}: {t.admin.queue.approveConfirm}
+              </p>
+              <button type="button" className="primary" autoFocus disabled={busy} onClick={() => approve.mutate(current.listing_id)}>
+                {t.admin.common.yes}
+              </button>
+              <button type="button" onClick={() => setAsking(null)}>
+                {t.admin.common.no}
+              </button>
+            </div>
+          )}
           {rejecting && (
-            <div className="card" role="dialog" aria-label={t.admin.queue.chooseReason}>
+            <div className="card" role="dialog" aria-label={t.admin.queue.chooseReason} ref={showOnScreen}>
               <h3>{t.admin.queue.chooseReason}</h3>
               <label>
                 {t.admin.queue.note}

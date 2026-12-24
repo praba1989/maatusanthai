@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { StrictMode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -123,10 +124,13 @@ describe('admin panel', () => {
     expect(await screen.findByText(/Murugan · \*\*\*\*3210/)).toBeInTheDocument();
   });
 
-  it('approves with the A key', async () => {
+  it('approves with the A key, then Enter for yes', async () => {
     const user = await logIn();
     await screen.findByText(/Murugan/);
     await user.keyboard('a');
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(calls).not.toContain('POST /admin/listings/7/approve');
+    await user.keyboard('{Enter}');
     await waitFor(() => expect(calls).toContain('POST /admin/listings/7/approve'));
   });
 
@@ -156,6 +160,7 @@ describe('admin panel', () => {
     const user = await logIn();
     await screen.findByText(/Murugan/);
     await user.click(screen.getByRole('button', { name: 'Approve (A)' }));
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
     expect(await screen.findByText('Another moderator has already decided this post.')).toBeInTheDocument();
   });
 
@@ -179,6 +184,33 @@ describe('admin panel', () => {
     expect(await screen.findByText('No posts are waiting. Check again later.')).toBeInTheDocument();
     expect(calls).toContain('POST /admin/auth/refresh');
     expect(sessionStorage.getItem('ms_admin_refresh')).toBe('r2');
+  });
+
+  it('uses the refresh token only once when the page is loaded again', async () => {
+    sessionStorage.setItem('ms_admin_refresh', 'r');
+    handlers['POST /admin/auth/refresh'] = () => [200, { ...tokens, refresh_token: 'r2' }];
+    handlers['GET /admin/auth/me'] = () => [200, moderator];
+    const client = new QueryClient();
+    render(
+      <StrictMode>
+        <QueryClientProvider client={client}>
+          <I18nProvider>
+            <AuthProvider>
+              <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/'] })} />
+            </AuthProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </StrictMode>,
+    );
+    await waitFor(() => expect(calls).toContain('GET /admin/queue'));
+    expect(calls.filter((c) => c === 'POST /admin/auth/refresh')).toHaveLength(1);
+  });
+
+  it('shows the login page when the session has ended', async () => {
+    handlers['GET /admin/queue'] = () => [401, { code: 'unauthorized', message: '', details: null }];
+    handlers['POST /admin/auth/refresh'] = () => [401, { code: 'unauthorized', message: '', details: null }];
+    await logIn();
+    await waitFor(() => expect(document.querySelector('input[type=password]')).not.toBeNull());
   });
 
   it('asks before turning payments on, and only for a super admin', async () => {
@@ -211,6 +243,24 @@ describe('admin panel', () => {
     expect(screen.queryByText('Settings', { selector: 'a' })).not.toBeInTheDocument();
     await user.click(screen.getByText('Reports', { selector: 'a' }));
     await user.click(await screen.findByRole('button', { name: 'Return contact' }));
+    expect(returned).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
     await waitFor(() => expect(returned).toEqual({ reason: 'wrong_number' }));
+  });
+
+  it('asks before a post is removed', async () => {
+    let sent: unknown = null;
+    handlers['GET /admin/listings'] = () => [200, { next_cursor: null, items: [{ id: 7, status: 'live', animal_type: 'Cow', district: 'Erode', price_paise: 4500000 }] }];
+    handlers['POST /admin/listings/7/remove'] = (body) => {
+      sent = body;
+      return [204, null];
+    };
+    const user = await logIn();
+    await user.click(screen.getByText('Posts', { selector: 'a' }));
+    await user.click(await screen.findByRole('button', { name: 'Remove' }));
+    expect(sent).toBeNull();
+    await user.type(screen.getByLabelText('Reason (kept in our records)'), 'Copied photo');
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(sent).toEqual({ note: 'Copied photo' }));
   });
 });
