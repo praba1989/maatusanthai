@@ -83,6 +83,22 @@ def test_test_purchase_adds_the_balance_once_even_if_verified_twice(
     assert mismatches() == []
 
 
+@pytest.mark.parametrize("length", [190, 500])
+def test_a_purchase_token_as_long_as_the_ones_from_google(
+    client: TestClient, seeded: None, login: Callable[[str], Session], play: FakePaymentProvider, length: int
+) -> None:
+    session = login("9000000003")
+    order = new_order(User.objects.get(pk=session.user_id))
+    token = "a" * length
+    play.add(purchase_for(order, token, order_id="GPA.1234-5678-9012-34567"))
+    r = client.post(f"/orders/{order.pk}/verify", json={"purchase_token": token}, headers=session.headers)
+    assert r.status_code == 200, r.text
+    assert credits.balance_of(order.user, "post") == 1
+    refunded = orders.refund(Voided(token, "GPA.1234-5678-9012-34567", datetime.now(UTC), None))
+    assert refunded is not None and refunded.status == "refunded"
+    assert credits.balance_of(order.user, "post") == 0
+
+
 @pytest.mark.django_db(transaction=True)
 def test_two_verifications_at_the_same_moment_add_once(seeded: None, play: FakePaymentProvider) -> None:
     order = new_order()

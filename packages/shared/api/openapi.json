@@ -1066,6 +1066,16 @@
           "animal_type_id": {
             "type": "integer"
           },
+          "breed_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "created_at": {
             "type": "string"
           },
@@ -1085,6 +1095,16 @@
             "anyOf": [
               {
                 "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "price_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -1111,7 +1131,9 @@
           "role",
           "other_name",
           "other_village",
-          "animal_type_id"
+          "animal_type_id",
+          "breed_id",
+          "price_paise"
         ],
         "title": "EnquiryOut",
         "type": "object"
@@ -2026,6 +2048,9 @@
               }
             ]
           },
+          "place": {
+            "type": "string"
+          },
           "price_paise": {
             "anyOf": [
               {
@@ -2100,6 +2125,7 @@
           "district_id",
           "taluk_id",
           "village_id",
+          "place",
           "latitude",
           "longitude",
           "expires_at",
@@ -3474,7 +3500,7 @@
       "VerifyIn": {
         "properties": {
           "purchase_token": {
-            "maxLength": 200,
+            "maxLength": 500,
             "minLength": 10,
             "type": "string"
           }
@@ -6346,6 +6372,57 @@
       }
     },
     "/listings/{listing_id}": {
+      "delete": {
+        "operationId": "delete_delete_draft",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter listing_id",
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "listings"
+        ]
+      },
       "get": {
         "operationId": "get_listing_detail_2",
         "parameters": [

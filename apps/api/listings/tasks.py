@@ -19,7 +19,7 @@ from PIL import Image, ImageOps
 from core.storage import s3_client
 from listings import media_service, service
 from listings.media_rules import MAX_VIDEO_SECONDS, PHOTO_WIDTHS, STALE_UPLOAD_HOURS
-from listings.models import Listing, ListingMedia, MediaKind, MediaStatus
+from listings.models import Listing, ListingMedia, ListingStatus, MediaKind, MediaStatus
 
 if TYPE_CHECKING:
     from mypy_boto3_s3.type_defs import CopySourceTypeDef
@@ -249,6 +249,18 @@ def cleanup_stale_uploads() -> int:
     with transaction.atomic():
         media_service.delete_media_rows(stale)
     return len(stale)
+
+
+@shared_task(name="listings.cleanup_ended_posts")
+def cleanup_ended_posts() -> int:
+    """Every Sunday night: deletes all files of sold and removed posts. The post's text stays as history."""
+    ended = ListingMedia.objects.filter(listing__status__in=[ListingStatus.SOLD, ListingStatus.REMOVED])
+    deleted = 0
+    while rows := list(ended.order_by("pk")[:500]):
+        with transaction.atomic():
+            media_service.delete_media_rows(rows)
+        deleted += len(rows)
+    return deleted
 
 
 @shared_task(name="listings.run_expiry")

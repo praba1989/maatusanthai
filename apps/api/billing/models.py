@@ -64,7 +64,7 @@ class Order(models.Model):
     user = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="orders")
     product = models.ForeignKey(Product, on_delete=models.PROTECT, related_name="orders")
     provider = models.CharField(max_length=24)
-    provider_ref = models.CharField(max_length=200, null=True)  # noqa: DJ001 (unique when set)
+    provider_ref = models.CharField(max_length=500, null=True)  # noqa: DJ001 (unique when set)
     status = models.CharField(max_length=10, choices=OrderStatus.choices, default=OrderStatus.CREATED)
     amount_paise = models.PositiveBigIntegerField()
     quantity = models.PositiveIntegerField()

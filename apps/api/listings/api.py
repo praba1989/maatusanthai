@@ -35,12 +35,15 @@ def _split(data: ListingFields) -> tuple[rules.Changes, int | None]:
     price = raw.pop("price_paise", None)
     changes = {k: v for k, v in raw.items() if k in data.__struct_fields__ and _was_sent(data, k)}
     if "milk_litres_per_day" in changes:
-        changes["milk_litres_per_day"] = Decimal(str(round(float(changes["milk_litres_per_day"]), 1)))
+        # 0 clears the value.
+        changes["milk_litres_per_day"] = Decimal(str(round(float(changes["milk_litres_per_day"]), 1))) or None
+    if changes.get("breed_id") == 0:  # 0 means "not sure"
+        changes["breed_id"] = None
     return changes, price
 
 
 def _was_sent(data: ListingFields, field: str) -> bool:
-    # omit_defaults: a field left out is None; an explicit null for breed_id is also allowed.
+    # A field left out is None, so an explicit null is also "not sent".
     return getattr(data, field) is not None
 
 
@@ -63,9 +66,18 @@ def update_listing(request: Request, listing_id: int, data: ListingFields) -> Ow
     return own_listing_out(service.update(current_user(request), listing_id, changes, price))
 
 
+@router.delete("/listings/{listing_id}", status_code=204, **USER)
+def delete_draft(request: Request, listing_id: int) -> None:
+    service.delete_draft(current_user(request), listing_id)
+
+
 @router.get("/me/listings", **USER)
 def my_listings(request: Request, status: str | None = None) -> list[OwnListingOut]:
-    rows = Listing.objects.filter(seller=current_user(request)).exclude(status=ListingStatus.REMOVED)
+    rows = (
+        Listing.objects.filter(seller=current_user(request))
+        .exclude(status=ListingStatus.REMOVED)
+        .select_related("seller", "village", "taluk", "district")
+    )
     if status:
         rows = rows.filter(status=status)
     return [own_listing_out(listing) for listing in rows.order_by("-updated_at")[:100]]

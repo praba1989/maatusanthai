@@ -76,6 +76,7 @@ class OwnListingOut(msgspec.Struct):
     district_id: int | None
     taluk_id: int | None
     village_id: int | None
+    place: str  # village, taluk, district in the owner's language; empty when no village is chosen
     latitude: Decimal | None
     longitude: Decimal | None
     expires_at: str | None

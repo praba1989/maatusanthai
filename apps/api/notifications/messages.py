@@ -14,7 +14,7 @@ TEXT: dict[str, dict[str, tuple[str, str]]] = {
         "en": ("Enquiry about your {animal}", "{name} contacted you."),
     },
     "visit_request": {
-        "ta": ("நேரில் பார்க்க கோரிக்கை", "{name} உங்கள் {animal}யை நேரில் பார்க்க விரும்புகிறார்."),
+        "ta": ("நேரில் பார்க்க கோரிக்கை", "{name} உங்கள் கால்நடையை நேரில் பார்க்க விரும்புகிறார்: {animal}."),
         "en": ("Visit request", "{name} wants to visit your {animal}."),
     },
     "visit_accepted": {
@@ -32,6 +32,37 @@ TEXT: dict[str, dict[str, tuple[str, str]]] = {
     "on_hold": {
         "ta": ("பதிவு நிறுத்தி வைக்கப்பட்டது", "உங்கள் {animal} பதிவு 30 நாள் முடிந்தது. மீண்டும் இயக்கலாம்."),
         "en": ("Post on hold", "Your {animal} post finished its 30 days. You can activate it again."),
+    },
+    "post_approved": {
+        "ta": ("பதிவு ஏற்கப்பட்டது", "உங்கள் {animal} பதிவு இப்போது வாங்குபவர்களுக்குத் தெரியும்."),
+        "en": ("Post approved", "Buyers can now see your {animal} post."),
+    },
+    "post_needs_plan": {
+        "ta": ("பதிவு ஏற்கப்பட்டது", "உங்கள் {animal} பதிவை வெளியிட ஒரு திட்டத்தை வாங்கி, பதிவை இயக்கவும்."),
+        "en": ("Post approved", "To show your {animal} post to buyers, buy a plan and activate it."),
+    },
+    "post_rejected": {
+        "ta": ("பதிவு ஏற்கப்படவில்லை", "{animal}: {reason}. திருத்தி மீண்டும் அனுப்பலாம்."),
+        "en": ("Post not approved", "{animal}: {reason}. You can correct it and send it again."),
+    },
+    "post_removed": {
+        "ta": ("பதிவு நீக்கப்பட்டது", "உங்கள் {animal} பதிவை எங்கள் குழு நீக்கியது. வாங்குபவர்கள் இனி அதைப் பார்க்க முடியாது."),
+        "en": ("Post removed", "Our team removed your {animal} post. Buyers can no longer see it."),
+    },
+    "changes_approved": {
+        "ta": ("மாற்றங்கள் ஏற்கப்பட்டன", "உங்கள் {animal} பதிவில் புதிய விவரங்கள் சேர்க்கப்பட்டன."),
+        "en": ("Changes approved", "Your {animal} post now has the new details."),
+    },
+    "changes_on_hold": {
+        "ta": (
+            "மாற்றங்கள் ஏற்கப்பட்டன",
+            "உங்கள் {animal} பதிவு நிறுத்தி வைக்கப்பட்டுள்ளது. வாங்குபவர்களுக்குக் காட்ட அதை இயக்கவும்.",
+        ),
+        "en": ("Changes approved", "Your {animal} post is on hold. Activate it to show it to buyers."),
+    },
+    "changes_rejected": {
+        "ta": ("மாற்றங்கள் ஏற்கப்படவில்லை", "{animal}: {reason}. உங்கள் பழைய விவரங்கள் அப்படியே உள்ளன."),
+        "en": ("Changes not approved", "{animal}: {reason}. Your earlier details are unchanged."),
     },
 }
 

@@ -291,6 +291,18 @@ def _apply_edit(listing: Listing, edit: ListingEdit) -> None:
     ListingMedia.objects.filter(edit=edit).update(edit=None)
 
 
+def _tell_seller(listing: Listing, kind: str, key: str, reason_id: int | None = None) -> None:
+    from notifications import events
+
+    transaction.on_commit(functools.partial(events.listing_decided, listing.pk, kind, key, reason_id))
+
+
+def _submission_key(listing: Listing) -> str:
+    """One decision per submission: a corrected post that is sent again gets a new message."""
+    sent = listing.submitted_at.isoformat() if listing.submitted_at else "none"
+    return f"{listing.pk}:{sent}"
+
+
 def approve(staff: Staff, listing_id: int) -> Listing:
     """Approves a pending post, or the pending changes of a post. Safe when two moderators click at once."""
     now = timezone.now()
@@ -313,16 +325,22 @@ def approve(staff: Staff, listing_id: int) -> Listing:
             from listings import media_service
 
             transaction.on_commit(lambda: media_service.publish_later(listing.pk))
+            kind = "changes_approved" if listing.status == S.LIVE else "changes_on_hold"
+            _tell_seller(listing, kind, f"edit:{edit.pk}")
             return listing
         if listing.status != S.PENDING:
             raise ApiError(409, "already_decided", "Another moderator has already decided this post")
+        key = f"edit:{edit.pk}" if edit is not None else _submission_key(listing)
         if listing.first_live_at is not None:
             # A post that was live before: approved changes wait on hold until the seller activates it.
             transition(listing, S.ON_HOLD, actor, note="changes approved")
+            _tell_seller(listing, "changes_on_hold", key)
         elif _has_post(listing):
             _go_live_first_time(listing, actor, now)
+            _tell_seller(listing, "post_approved", key)
         else:
             transition(listing, S.AWAITING_PLAN, actor)
+            _tell_seller(listing, "post_needs_plan", key)
         return listing
 
 
@@ -348,12 +366,14 @@ def reject(staff: Staff, listing_id: int, reason_id: int, note: str = "") -> Lis
             if listing.status == S.PENDING and edit.from_status:
                 # The old approved version stays; the post returns to where it was.
                 transition(listing, edit.from_status, actor, note=f"edit rejected: {reason.code}")
+            _tell_seller(listing, "changes_rejected", f"edit:{edit.pk}", reason.pk)
             return listing
         if listing.status != S.PENDING:
             raise ApiError(409, "already_decided", "Another moderator has already decided this post")
         listing.rejection_reason = reason
         listing.rejection_note = note
         transition(listing, S.DRAFT, actor, note=f"rejected: {reason.code}")
+        _tell_seller(listing, "post_rejected", _submission_key(listing), reason.pk)
         return listing
 
 
@@ -410,7 +430,27 @@ def remove(staff: Staff, listing_id: int, note: str = "") -> Listing:
         from listings import media_service
 
         transaction.on_commit(lambda: media_service.unpublish_later(listing.pk))
+        _tell_seller(listing, "post_removed", str(listing.pk))
         return listing
+
+
+def delete_draft(user: User, listing_id: int) -> None:
+    """The seller deletes an unfinished or rejected post. Its files are deleted; it was never public."""
+    with transaction.atomic():
+        listing = lock_own(user, listing_id)
+        if listing.status == S.REMOVED:
+            return  # pressing the button twice is fine
+        if listing.status != S.DRAFT:
+            raise ApiError(
+                409,
+                "listing_not_deletable",
+                "Only an unfinished post can be deleted",
+                {"status": listing.status},
+            )
+        transition(listing, S.REMOVED, _user_actor(user), note="deleted by seller")
+        from listings import media_service
+
+        media_service.delete_media_rows(list(ListingMedia.objects.filter(listing=listing)))
 
 
 def cancel_edit(user: User, listing_id: int) -> None:

@@ -2,6 +2,8 @@ import sys
 from pathlib import Path
 from urllib.parse import unquote, urlparse
 
+from celery.schedules import crontab
+
 from config.env import csv, flag, optional, required
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -123,6 +125,11 @@ CELERY_TASK_ALWAYS_EAGER = TESTING
 CELERY_BEAT_SCHEDULE = {
     "listings-expiry": {"task": "listings.run_expiry", "schedule": 15 * 60},
     "listings-cleanup-uploads": {"task": "listings.cleanup_stale_uploads", "schedule": 60 * 60},
+    # Sunday 23:30 in India is Sunday 18:00 UTC.
+    "listings-cleanup-ended": {
+        "task": "listings.cleanup_ended_posts",
+        "schedule": crontab(day_of_week="sun", hour=18, minute=0),
+    },
     "notifications-deliver": {"task": "notifications.deliver_due", "schedule": 5 * 60},
     "notifications-hold-soon": {"task": "notifications.hold_reminders", "schedule": 60 * 60},
     "billing-consume": {"task": "billing.consume_paid", "schedule": 15 * 60},

@@ -33,7 +33,7 @@ class Command(BaseCommand):
             )
         for code, audience, en, ta, price, qty, is_free, popular, sort in seed_data.PRODUCTS:
             # Create only: after the first run the super admin owns prices and quantities.
-            Product.objects.get_or_create(
+            product, _ = Product.objects.get_or_create(
                 code=code,
                 defaults={
                     "audience": audience,
@@ -48,6 +48,9 @@ class Command(BaseCommand):
                     "play_product_id": "" if is_free else code,
                 },
             )
+            if not is_free and not product.play_product_id:  # older rows; without it nobody can buy the plan
+                product.play_product_id = code
+                product.save(update_fields=["play_product_id"])
         AppSettings.load()
         if not options.get("no_sample_locations"):
             self._sample_locations()

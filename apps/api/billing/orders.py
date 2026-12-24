@@ -64,7 +64,9 @@ def _grant(order: Order, purchase: Purchase) -> None:
             LedgerReason.PURCHASE,
             ref_type="order",
             ref_id=str(order.pk),
-            idempotency_key=f"order_paid:{order.provider}:{purchase.token}",
+            # By order, not by token: a Google token is longer than this column. One token belongs to one
+            # order (orders_provider_ref_uniq), so it still adds credits at most once.
+            idempotency_key=f"order_paid:{order.pk}",
         ),
     )
     order.quantity = quantity
@@ -208,7 +210,7 @@ def refund(voided: Voided) -> Order | None:
                     LedgerReason.REFUND,
                     ref_type="order",
                     ref_id=str(order.pk),
-                    idempotency_key=f"order_refund:{order.provider}:{voided.token}",
+                    idempotency_key=f"order_refund:{order.pk}",
                 ),
             )
         order.status = OrderStatus.REFUNDED

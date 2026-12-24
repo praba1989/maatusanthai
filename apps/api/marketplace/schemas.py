@@ -94,6 +94,8 @@ class EnquiryOut(msgspec.Struct):
     other_name: str  # the seller's name for a buyer, the buyer's name for a seller
     other_village: str | None
     animal_type_id: int
+    breed_id: int | None
+    price_paise: int | None
 
 
 class EnquiryPage(msgspec.Struct):

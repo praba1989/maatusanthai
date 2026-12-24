@@ -33,6 +33,14 @@ def days_left(listing: Listing) -> int | None:
     return max(0, math.ceil(seconds / 86400))
 
 
+def _place(listing: Listing) -> str:
+    if listing.village is None:
+        return ""
+    english = listing.seller.language == "en"
+    places = (listing.village, listing.taluk, listing.district)
+    return ", ".join(p.name_en if english else p.name_ta for p in places if p is not None)
+
+
 def own_listing_out(listing: Listing) -> OwnListingOut:
     edit = (
         ListingEdit.objects.select_related("rejection_reason")
@@ -56,6 +64,7 @@ def own_listing_out(listing: Listing) -> OwnListingOut:
         district_id=listing.district_id,
         taluk_id=listing.taluk_id,
         village_id=listing.village_id,
+        place=_place(listing),
         latitude=listing.latitude,
         longitude=listing.longitude,
         expires_at=listing.expires_at.isoformat() if listing.expires_at else None,

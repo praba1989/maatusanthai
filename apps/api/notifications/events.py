@@ -17,6 +17,13 @@ def listing_on_hold(listing_id: int) -> None:
     tasks.listing_on_hold.delay(listing_id)
 
 
+def listing_decided(listing_id: int, kind: str, key: str, reason_id: int | None = None) -> None:
+    """A moderator approved, rejected or removed a post. `key` names the decision, so it is told once."""
+    from notifications import tasks
+
+    tasks.listing_decided.delay(listing_id, kind, key, reason_id)
+
+
 def enquiry_created(enquiry_id: int) -> None:
     from notifications import tasks
 

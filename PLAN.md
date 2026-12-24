@@ -109,6 +109,7 @@ Rules:
 - Health papers are never public. Admins open them through short-lived signed links.
 - Admin banner uploads go through the API, so the browser does not need direct bucket access.
 - Delete unused uploads after 24 hours, and a deleted user's files as part of account deletion.
+- Every Sunday at 11:30 pm India time, delete all photos, videos and health papers of `sold` and `removed` posts, from both buckets. The post's details stay as history.
 
 ## 3. Business rules
 
@@ -145,7 +146,7 @@ These rules are the source of truth. Put them in the backend and test them. The 
 | `live` | Visible to buyers for 30 days; may have a pending edit | `on_hold`, `sold`, `removed` |
 | `on_hold` | 30 days are over; hidden from buyers | `live`, `pending`, `sold`, `closed`, `removed` |
 | `sold` | Marked as sold by the seller | End |
-| `removed` | Removed by an admin | End |
+| `removed` | Removed by an admin, or a draft deleted by its seller | End |
 | `closed` | On hold for 90 days | End |
 
 - Going live for the first time uses one post from the seller's balance and sets `expires_at` to 30 days later. Normally that is the moment the admin approves it.
@@ -155,6 +156,7 @@ These rules are the source of truth. Put them in the backend and test them. The 
 - Editing photos or animal details of an `awaiting_plan` post sends it back to `pending` for approval. A price-only change does not.
 - Marking as sold is always free.
 - An admin can remove a post in any state except `sold`, `removed` and `closed`.
+- A seller can delete a `draft`, including a rejected post. Its files are deleted and it cannot be put back.
 
 ### Contacts and visits
 
@@ -210,6 +212,7 @@ Posts and contacts are separate balances. Unused balance does not expire. A top-
 - At most 3 new-animal alerts per buyer per day; combine the rest. Send them only from 7 am to 8 pm India time.
 - Enquiry and visit messages go out at any time.
 - Remind sellers 3 days before a post goes on hold, and when it does.
+- Tell the seller when a post or its changes are approved or rejected (with the reason), and when an admin removes a post. It is in the in-app list at once; the push goes out from 7 am to 8 pm.
 - Messages are in the user's language and never contain a phone number or exact location.
 - Every push is also saved to the in-app list.
 
@@ -242,7 +245,7 @@ Must have:
 | Me | `GET`, `PATCH`, `DELETE /me`; `GET /me/listings`, `/me/enquiries`, `/me/credits`, `/me/orders`, `/me/favourites`, `/me/notifications` |
 | Alerts | `POST /me/device-tokens`, `GET` and `PATCH /me/notification-settings`, `GET`, `POST`, `DELETE /me/alerts` |
 | Master data | `GET /master-data`, `GET /locations`, `GET /locations/search` |
-| Listings | `GET /listings`, `GET /listings/:id`, `POST /listings`, `PATCH /listings/:id` |
+| Listings | `GET /listings`, `GET /listings/:id`, `POST /listings`, `PATCH /listings/:id`, `DELETE /listings/:id` (own draft) |
 | Listing actions | `POST /listings/:id/submit`, `/activate`, `/sold`, `/report` |
 | Media | `POST /media/upload-url`, `POST /media/complete` |
 | Public website | `GET /public/animals`, `/public/animals/:id`, `/public/groups`, `/public/sitemap` (no login) |

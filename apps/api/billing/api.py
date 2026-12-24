@@ -63,7 +63,7 @@ class OrderOut(msgspec.Struct):
 
 
 class VerifyIn(msgspec.Struct, forbid_unknown_fields=True):
-    purchase_token: Annotated[str, msgspec.Meta(min_length=10, max_length=200)]
+    purchase_token: Annotated[str, msgspec.Meta(min_length=10, max_length=500)]
 
 
 def _product_out(p: Product) -> ProductOut:

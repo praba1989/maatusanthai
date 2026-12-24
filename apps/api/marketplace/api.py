@@ -160,6 +160,8 @@ def _enquiry_out(e: Enquiry, user_id: int, viewer_language: str = "ta") -> Enqui
         other_name=other.name,
         other_village=search.place_name(other.village, viewer_language) or None,
         animal_type_id=e.listing.animal_type_id,
+        breed_id=e.listing.breed_id,
+        price_paise=e.listing.price_paise,
     )
 
 

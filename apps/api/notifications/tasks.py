@@ -7,6 +7,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from accounts.models import User
+from catalog.models import RejectionReason
 from listings.models import Listing, ListingStatus
 from marketplace.models import Enquiry, EnquiryKind, VisitStatus
 from notifications import messages, service
@@ -135,18 +136,29 @@ def visit_decided(enquiry_id: int) -> None:
     service.send_now(note)
 
 
-def _seller_message(listing: Listing, kind: str, key: str) -> None:
+def _seller_message(listing: Listing, kind: str, key: str, reason: str = "") -> None:
     seller = listing.seller
     note = service.notify(
         seller,
         kind,
-        {"animal": _animal_name(listing, seller.language)},
+        {"animal": _animal_name(listing, seller.language), "reason": reason},
         {"screen": "my_listing", "listing_id": str(listing.pk), "view": "sell"},
         dedupe_key=key,
         push_after=service.next_alert_time(timezone.now()),
     )
     if note is not None and note.push_after and note.push_after <= timezone.now():
         service.send_now(note)
+
+
+@shared_task(name="notifications.listing_decided")
+def listing_decided(listing_id: int, kind: str, key: str, reason_id: int | None = None) -> None:
+    listing = Listing.objects.select_related("seller", "animal_type").filter(pk=listing_id).first()
+    if listing is None or listing.seller.deleted_at is not None:
+        return
+    row = RejectionReason.objects.filter(pk=reason_id).first() if reason_id else None
+    # Only the fixed reason text: a moderator's own note is shown in the app, not in a push.
+    text = "" if row is None else row.text_ta if listing.seller.language == "ta" else row.text_en
+    _seller_message(listing, kind, f"{kind}:{key}", text.rstrip(". "))
 
 
 @shared_task(name="notifications.listing_on_hold")

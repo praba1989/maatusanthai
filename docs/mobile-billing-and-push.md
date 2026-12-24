@@ -31,6 +31,9 @@ screens by `src/lib/routing.ts`, which has tests.
 1. Create the app in Play Console and upload a signed build to the internal testing track.
 2. Create one-time products whose **product ids equal the plan codes** in the admin panel
    (`play_product_id`), and add license testers.
+   `manage.py seed` fills in the missing `play_product_id` of the standard plans.
+   Google charges the price set in Play Console, not the one in the admin panel. When you change a
+   price, change it in both places.
 3. Install a Play Billing library for React Native (for example `react-native-iap`; check that its
    current version uses Play Billing Library 7 or newer) and write `createPlayStore()` in
    `src/adapters/billing.ts` implementing `Store`. Pass `obfuscatedAccountId` and

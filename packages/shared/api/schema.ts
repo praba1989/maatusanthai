@@ -644,7 +644,7 @@ export interface paths {
         get: operations["get_listing_detail_2"];
         put?: never;
         post?: never;
-        delete?: never;
+        delete: operations["delete_delete_draft"];
         options?: never;
         head?: never;
         patch: operations["patch_update_listing"];
@@ -1434,12 +1434,14 @@ export interface components {
         /** EnquiryOut */
         EnquiryOut: {
             animal_type_id: number;
+            breed_id: number | null;
             created_at: string;
             id: number;
             kind: string;
             listing_id: number;
             other_name: string;
             other_village: string | null;
+            price_paise: number | null;
             /** @enum {string} */
             role: "buyer" | "seller";
             visit_status: string;
@@ -1645,6 +1647,7 @@ export interface components {
             longitude: string | null;
             media: components["schemas"]["MediaOut"][];
             milk_litres_per_day: string | null;
+            place: string;
             price_paise: number | null;
             rejection_note: string;
             rejection_reason: string | null;
@@ -4046,6 +4049,45 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DetailOut"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_delete_draft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter listing_id */
+                listing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null;
                 };
             };
             /** @description Unauthorized - The request has no valid credential */

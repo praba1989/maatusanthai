@@ -7,7 +7,7 @@ from django_bolt.testing import TestClient
 
 from accounts.models import AuditLog
 from catalog.models import Breed, RejectionReason
-from listings.models import Listing
+from listings.models import Listing, MediaStatus
 from tests import factories as f
 from tests.conftest import Session
 
@@ -79,6 +79,18 @@ def test_listing_detail_has_seller_history_but_never_the_phone_number(
     assert item.seller.phone and item.seller.phone not in body.text
     assert item.seller.phone[-10:] not in body.text
     assert data["media"][0]["url"].startswith("http")  # short-lived signed link
+
+
+def test_moderator_does_not_see_files_that_failed_to_upload(
+    client: TestClient, seeded: None, staff_login: Callable[[str], Session]
+) -> None:
+    item = pending(1)
+    failed = f.ready_photo(item)
+    failed.status = MediaStatus.FAILED
+    failed.save()
+    data = client.get(f"/admin/listings/{item.pk}", headers=staff_login("moderator").headers).json()
+    assert failed.pk not in [m["id"] for m in data["media"]]
+    assert len(data["media"]) == 1
 
 
 @pytest.mark.parametrize(

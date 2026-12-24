@@ -158,9 +158,12 @@ def _seller(user: User) -> SellerHistory:
     counts = Listing.objects.filter(seller=user).aggregate(
         total=Count("id"),
         live=Count("id", filter=Q(status="live")),
-        removed=Count("id", filter=Q(status="removed")),
     )
     rejected = ListingStatusHistory.objects.filter(listing__seller=user, note__startswith="rejected").count()
+    # Posts our team removed, not unfinished posts the seller deleted.
+    removed = ListingStatusHistory.objects.filter(
+        listing__seller=user, to_status="removed", actor_type="staff"
+    ).count()
     return SellerHistory(
         user_id=user.pk,
         name=user.name,
@@ -170,7 +173,7 @@ def _seller(user: User) -> SellerHistory:
         posts_total=counts["total"],
         posts_live=counts["live"],
         posts_rejected=rejected,
-        posts_removed=counts["removed"],
+        posts_removed=removed,
         reports_against=Report.objects.filter(listing__seller=user).count(),
     )
 
@@ -208,7 +211,10 @@ def listing_detail(request: Request, listing_id: int) -> AdminListingOut:
         declaration_version=listing.declaration_version,
         submitted_at=listing.submitted_at.isoformat() if listing.submitted_at else None,
         expires_at=listing.expires_at.isoformat() if listing.expires_at else None,
-        media=[_admin_media(m, removals) for m in media.order_by("sort_order", "id")],
+        media=[
+            _admin_media(m, removals)
+            for m in media.exclude(status=MediaStatus.FAILED).order_by("sort_order", "id")
+        ],
         pending_edit=dict(edit.data) if edit else None,
         seller=_seller(listing.seller),
         history=[
