@@ -1,7 +1,8 @@
 ---
 import { fill } from '@maatusanthai/shared';
 import AnimalCard from '../../components/AnimalCard.astro';
-import AppLink from '../../components/AppLink.astro';
+import AppSteps from '../../components/AppSteps.astro';
+import Arrow from '../../components/Arrow.astro';
 import InstallApp from '../../components/InstallApp.astro';
 import SampleList from '../../components/SampleList.astro';
 import SearchForm from '../../components/SearchForm.astro';
@@ -49,70 +50,155 @@ const jsonLd = {
 
 <Base lang={lang} page="" title={t.home.title} description={t.home.description} jsonLd={jsonLd}>
   <section class="hero">
-    <div class="wrap hero-grid">
-      <div class="hero-text">
-        <h1>{t.home.headline}</h1>
-        <p>{t.home.intro}</p>
-        <SearchForm lang={lang} districts={districts.status === 'fulfilled' ? districts.value : []} />
+    <div class="wrap hero-text">
+      <p class="hero-check">
+        <span aria-hidden="true">
+          {(['cow-5', 'goat-1', 'sheep-3', 'buffalo-5'] as const).map((n) => <img src={`/images/${n}.webp`} width="640" height="480" alt="" />)}
+        </span>
+        {t.home.checked}
+      </p>
+      <h1>{t.home.headline}</h1>
+      <p class="lead">{t.home.intro}</p>
+      <p class="buttons">
+        <a class="button accent" href={path(lang, 'animals')}>{t.home.seeAnimals}<Arrow /></a>
+        <a class="button glass" href={path(lang, 'sell')}>{t.home.sellAnimal}<Arrow /></a>
+      </p>
+    </div>
+    <div class="hero-photo" data-follow>
+      <img src="/images/cut-hero.webp" width="1000" height="780" alt="" fetchpriority="high" />
+    </div>
+    <svg class="walker" data-walker viewBox="0 0 64 44" aria-hidden="true">
+      <g class="walker-legs"><path d="M17 27v13M25 28v12M41 28v12M48 27v13"></path></g>
+      <path class="walker-body" d="M12 17q1-6 9-6h18q3-5 8-4l9 3q4 2 3 6-1 3-6 3l-2 8q-1 4-6 4H19q-6 0-7-5z"></path>
+      <path class="walker-line" d="M12 17q-6 3-6 12M47 8q-3-5 0-7M54 9q4-2 4-7"></path>
+      <circle cx="52" cy="13" r="1.4"></circle>
+    </svg>
+  </section>
+
+  <section class="market">
+    <div class="wrap">
+      <h2 data-words>{t.home.market.title}</h2>
+      <p class="lead" data-rise>{t.home.market.body}</p>
+      <div class="market-grid">
+        <div data-rise>
+          <img src="/images/cow-5.webp" width="640" height="480" alt="" loading="lazy" decoding="async" />
+          <h3>{t.home.market.buyers.heading}</h3>
+          <p>{t.home.market.buyers.body}</p>
+        </div>
+        <img class="market-goat" data-rise src="/images/cut-goat.webp" width="656" height="760" alt="" loading="lazy" decoding="async" />
+        <div data-rise>
+          <img src="/images/buffalo-2.webp" width="640" height="480" alt="" loading="lazy" decoding="async" />
+          <h3>{t.home.market.sellers.heading}</h3>
+          <p>{t.home.market.sellers.body}</p>
+        </div>
       </div>
-      <img class="hero-photo" src="/images/banner.webp" width="1080" height="720" alt="" fetchpriority="high" />
+    </div>
+    <div class="grass" aria-hidden="true"></div>
+  </section>
+
+  <section class="promise" data-reveal>
+    <div class="wrap promise-text">
+      <p class="tag">{t.home.promise.tag}</p>
+      <h2 data-words>{t.home.promise.text}</h2>
+      <p><a class="button dark" href={path(lang, 'safety')}>{t.nav.safety}<Arrow /></a></p>
+    </div>
+    <img class="promise-cow" src="/images/cut-cow.webp" width="1000" height="650" alt="" loading="lazy" decoding="async" />
+    <div class="promise-hill">
+      <dl class="wrap trust">
+        {t.home.trust.map((item) => <div data-rise><dt>{item.heading}</dt><dd>{item.body}</dd></div>)}
+      </dl>
     </div>
   </section>
 
-  <section class="wrap block">
-    <div class="block-head">
-      <h2>{t.home.newest}</h2>
-      {newest && <a href={path(lang, 'animals')}>{t.home.seeAll}</a>}
-    </div>
-    {newest === null && <p class="note">{t.home.unavailable}</p>}
-    {newest?.length === 0 && <p class="note">{t.home.empty}</p>}
-    {!newest?.length && <SampleList lang={lang} each={1} />}
-    {
-      newest && newest.length > 0 && (
-        <ul class="cards">{newest.map((card) => <AnimalCard card={card} types={typeList} lang={lang} />)}</ul>
-      )
-    }
-  </section>
-
-  <section class="wrap block">
-    <h2>{t.home.byType}</h2>
-    <ul class="types">
-      {
-        typeCodes.map((code) => (
-          <li>
-            <a href={path(lang, `animals/${code}`)}>
-              <img src={`/images/${code}-1.webp`} width="640" height="480" alt="" loading="lazy" decoding="async" />
-              <span>
+  <section class="pile-section">
+    <div class="wrap">
+      <h2 data-words>{t.home.byType}</h2>
+      <ul class="pile" data-pile>
+        {
+          typeCodes.map((code) => (
+            <li>
+              <a href={path(lang, `animals/${code}`)}>
+                <img src={`/images/${code}-1.webp`} width="640" height="480" alt="" loading="lazy" decoding="async" />
                 <strong>{t.types[code].many}</strong>
-                {groups.status === 'fulfilled' && (
-                  <span class="muted">{counts.get(code) ? fill(t.home.count, { count: counts.get(code) ?? 0 }) : t.home.countNone}</span>
-                )}
-              </span>
-            </a>
-          </li>
-        ))
-      }
-    </ul>
+                {!!counts.get(code) && <span class="muted">{fill(t.home.count, { count: counts.get(code) ?? 0 })}</span>}
+              </a>
+            </li>
+          ))
+        }
+      </ul>
+    </div>
+  </section>
+
+  <section class="ways">
+    <div class="wrap">
+      <p class="tag">{t.home.ways.tag}</p>
+      <div class="ways-head">
+        <h2 data-words>{t.home.ways.title}</h2>
+        <p data-rise>{t.home.ways.body}</p>
+      </div>
+      <div class="ways-grid">
+        <div class="way way-buy" data-rise>
+          <h3>{t.home.buyTitle}</h3>
+          <a class="button" href={path(lang, 'buy')}>{t.home.buyMore}<Arrow /></a>
+          <img src="/images/cut-sheep.webp" width="800" height="652" alt="" loading="lazy" decoding="async" />
+        </div>
+        <div class="way way-sell" data-rise>
+          <h3>{t.home.sellTitle}</h3>
+          <p>{t.home.sellIntro}</p>
+          <a class="button dark" href={path(lang, 'sell')}>{t.home.sellMore}<Arrow /></a>
+          <img src="/images/cut-buffalo.webp" width="800" height="881" alt="" loading="lazy" decoding="async" />
+        </div>
+      </div>
+      <div class="find">
+        <h2 data-words>{t.home.findTitle}</h2>
+        {districts.status === 'fulfilled' && districts.value.length > 0 && <p>{t.home.findBody}</p>}
+        <SearchForm lang={lang} districts={districts.status === 'fulfilled' ? districts.value : []} pills />
+      </div>
+    </div>
+    <div class="grass" aria-hidden="true"></div>
+  </section>
+
+  <AppSteps lang={lang} />
+
+  <section class="soil">
+    <div class="wrap">
+      <div class="soil-head">
+        <h2 data-words>{t.home.newest}</h2>
+        <p class="rail-buttons" data-rail-buttons hidden>
+          <button type="button" aria-label={t.home.previous}><Arrow /></button>
+          <button type="button" aria-label={t.home.next}><Arrow /></button>
+        </p>
+      </div>
+      {newest === null && <p>{t.home.unavailable}</p>}
+      {newest?.length === 0 && <p>{t.home.empty}</p>}
+      <div class="rail" data-rail>
+        {!newest?.length && <SampleList lang={lang} each={2} />}
+        {
+          newest && newest.length > 0 && (
+            <ul class="cards">{newest.map((card) => <AnimalCard card={card} types={typeList} lang={lang} />)}</ul>
+          )
+        }
+      </div>
+      {newest && <p><a class="button accent" href={path(lang, 'animals')}>{t.home.seeAll}<Arrow /></a></p>}
+    </div>
   </section>
 
   <InstallApp lang={lang} />
 
-  <section class="sell">
-    <div class="wrap sell-grid">
-      <div>
-        <h2>{t.home.sellTitle}</h2>
-        <p>{t.home.sellIntro}</p>
-        <AppLink lang={lang} />
-        <p><a href={path(lang, 'sell')}>{t.home.sellMore}</a></p>
-      </div>
-      <ol class="steps">{t.home.sellSteps.map((step) => <li>{step}</li>)}</ol>
+  <section class="wrap section questions">
+    <div>
+      <h2 data-words>{t.pages.faq.title}</h2>
+      <p><a href={path(lang, 'faq')}>{t.home.faqAll}</a></p>
     </div>
-  </section>
-
-  <section class="wrap block">
-    <h2>{t.home.trustTitle}</h2>
-    <dl class="trust">
-      {t.home.trust.map((item) => <div><dt>{item.heading}</dt><dd>{item.body}</dd></div>)}
-    </dl>
+    <div>
+      {
+        t.pages.faq.sections.slice(0, 5).map((s, i) => (
+          <details name="faq" open={i === 0}>
+            <summary>{s.heading}</summary>
+            {s.body.map((line) => <p>{line}</p>)}
+          </details>
+        ))
+      }
+    </div>
   </section>
 </Base>

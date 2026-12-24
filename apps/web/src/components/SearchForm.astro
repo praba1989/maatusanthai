@@ -1,5 +1,6 @@
 ---
 import type { Language } from '@maatusanthai/shared';
+import Arrow from './Arrow.astro';
 import { text } from '../i18n/index.ts';
 import { typeCodes } from '../lib/animals.ts';
 import type { Place } from '../lib/api.ts';
@@ -9,22 +10,34 @@ interface Props {
   districts: Place[];
   type?: string | undefined;
   district?: string | undefined;
+  /** Show the animals as buttons to choose from, not as a list. */
+  pills?: boolean;
 }
-const { lang, districts, type, district } = Astro.props;
+const { lang, districts, type, district, pills = false } = Astro.props;
 const t = text[lang];
 const places = districts
   .map((d) => ({ slug: slug(d.name_en), name: lang === 'en' ? d.name_en : d.name_ta }))
   .sort((a, b) => a.name.localeCompare(b.name, lang));
 ---
 
-<form class="search" action={path(lang, 'find')} method="get">
-  <label>
-    <span>{t.search.animal}</span>
-    <select name="animal">
-      <option value="">{t.search.allAnimals}</option>
-      {typeCodes.map((code) => <option value={code} selected={code === type}>{t.types[code].many}</option>)}
-    </select>
-  </label>
+<form class:list={['search', { 'search-pills': pills }]} action={path(lang, 'find')} method="get">
+  {
+    pills ? (
+      <fieldset class="pills">
+        <legend class="visually-hidden">{t.search.animal}</legend>
+        <label><input type="radio" name="animal" value="" checked /><span>{t.search.allAnimals}</span></label>
+        {typeCodes.map((code) => <label><input type="radio" name="animal" value={code} /><span>{t.types[code].many}</span></label>)}
+      </fieldset>
+    ) : (
+      <label>
+        <span>{t.search.animal}</span>
+        <select name="animal">
+          <option value="">{t.search.allAnimals}</option>
+          {typeCodes.map((code) => <option value={code} selected={code === type}>{t.types[code].many}</option>)}
+        </select>
+      </label>
+    )
+  }
   {
     places.length > 0 && (
       <label>
@@ -36,5 +49,5 @@ const places = districts
       </label>
     )
   }
-  <button type="submit">{t.search.submit}</button>
+  <button type="submit">{t.search.submit}<Arrow /></button>
 </form>

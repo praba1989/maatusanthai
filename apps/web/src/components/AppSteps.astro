@@ -1,0 +1,31 @@
+---
+// The install steps. With animation on, the section stays still while scrolling and the card changes.
+// Without it (reduced motion, no script, very low screens) the four cards are simply listed.
+import type { Language } from '@maatusanthai/shared';
+import { text } from '../i18n/index.ts';
+const { lang } = Astro.props as { lang: Language };
+const t = text[lang];
+const photos = ['cow-2', 'goat-5', 'buffalo-3', 'cow-1'];
+---
+
+<section class="app-steps" id="app" data-steps>
+  <div class="app-steps-view">
+    {photos.map((photo) => <img class="app-steps-back" src={`/images/${photo}.webp`} width="640" height="480" alt="" loading="lazy" decoding="async" />)}
+    <div class="wrap app-steps-body">
+      <p class="tag">{t.home.stepsTag}</p>
+      <h2 data-words>{t.home.stepsTitle}</h2>
+      <ol>
+        {
+          t.install.steps.map((step, i) => (
+            <li>
+              <img src={`/images/${photos[i]}.webp`} width="640" height="480" alt="" loading="lazy" decoding="async" />
+              <h3>{step.heading}</h3>
+              <p>{step.body}</p>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="app-steps-count" aria-hidden="true"><b data-now>1</b> / {t.install.steps.length}<span>{t.home.keepScrolling}</span></p>
+    </div>
+  </div>
+</section>

@@ -7,6 +7,7 @@ import '@fontsource/mukta-malar/latin-ext-400.css';
 import '@fontsource/mukta-malar/latin-ext-700.css';
 import '../styles/global.css';
 import { theme, type Language } from '@maatusanthai/shared';
+import Arrow from '../components/Arrow.astro';
 import { text } from '../i18n/index.ts';
 import { typeCodes } from '../lib/animals.ts';
 import { path, safeJson } from '../lib/urls.ts';
@@ -34,6 +35,9 @@ const themeCss = `:root{${[
   `--status-pending-text:${theme.status.pending.text}`,
   `--radius-field:${theme.radius.field}px`,
   `--radius-card:${theme.radius.card}px`,
+  `--radius-tile:${theme.radius.tile}px`,
+  `--radius-panel:${theme.radius.panel}px`,
+  `--radius-chip:${theme.radius.chip}px`,
   `--touch:${theme.touchTarget}px`,
   `--font:'${theme.font.family}',system-ui,sans-serif`,
 ].join(';')}}`;
@@ -76,10 +80,9 @@ const nav = [
   <body>
     <a class="skip" href="#main">{t.skip}</a>
     <header class="top">
-      <div class="wrap top-row">
+      <div class="top-row">
         <a class="brand" href={path(lang)}><img src="/logo.webp" width="480" height="236" alt={t.brand} /></a>
-        <a class="language" href={path(other, page)} lang={other} hreflang={other}>{t.otherLanguage}</a>
-        <nav aria-label={t.nav.label}>
+        <nav id="menu" popover aria-label={t.nav.label}>
           <ul>
             {
               nav.map(([target, label]) => (
@@ -90,10 +93,16 @@ const nav = [
             }
           </ul>
         </nav>
+        <a class="language" href={path(other, page)} lang={other} hreflang={other}>{t.otherLanguage}</a>
+        <a class="button top-app" href={`${path(lang)}#app`}>{t.nav.app}<Arrow /></a>
+        <button class="menu-button" type="button" popovertarget="menu" aria-label={t.nav.menu}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"></path></svg>
+        </button>
       </div>
     </header>
     <main id="main"><slot /></main>
     <footer class="bottom">
+      <img class="bottom-pair" src="/images/cut-pair.webp" width="1000" height="378" alt="" loading="lazy" decoding="async" />
       <div class="wrap bottom-grid">
         <div>
           <img class="bottom-brand" src="/logo.webp" width="480" height="236" alt={t.brand} loading="lazy" />
@@ -125,5 +134,6 @@ const nav = [
         </div>
       </div>
     </footer>
+    <script src="../scripts/motion.ts"></script>
   </body>
 </html>

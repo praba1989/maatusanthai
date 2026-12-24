@@ -23,6 +23,8 @@ export default defineConfig({
   devToolbar: { enabled: false },
   image: { service: passthroughImageService() }, // photos come ready in three sizes from the API's worker
   vite: {
+    // Scripts stay in their own files: the live server's security policy blocks scripts written into the page.
+    build: { assetsInlineLimit: 0 },
     define: { __ALLOW_INDEXING__: JSON.stringify(allowIndexing) },
     // The server image then needs only dist/, without node_modules. Build only: it makes `astro dev` hang.
     ssr: process.argv.includes('build') ? { noExternal: true } : {},
