@@ -23,6 +23,7 @@ function errorCode(error: unknown): string {
 
 export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
   const { data, error, response } = await request;
-  if (error !== undefined || data === undefined) throw new ApiFailure(response.status, errorCode(error));
-  return data;
+  // 204 means done, with nothing to send back.
+  if (error !== undefined || (data === undefined && response.status !== 204)) throw new ApiFailure(response.status, errorCode(error));
+  return data as T;
 }

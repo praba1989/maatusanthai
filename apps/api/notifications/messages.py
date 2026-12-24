@@ -81,6 +81,15 @@ TEXT: dict[str, dict[str, tuple[str, str]]] = {
         "ta": ("மாற்றங்கள் ஏற்கப்படவில்லை", "{animal}: {reason}. உங்கள் பழைய விவரங்கள் அப்படியே உள்ளன."),
         "en": ("Changes not approved", "{animal}: {reason}. Your earlier details are unchanged."),
     },
+    # Written by our team in the admin panel.
+    "staff_message": {
+        "ta": ("மாட்டுச் சந்தை குழுவின் செய்தி", "{text}"),
+        "en": ("Message from the MaatuSanthai team", "{text}"),
+    },
+    "staff_message_post": {
+        "ta": ("உங்கள் {animal} பதிவு பற்றிய செய்தி", "{text}"),
+        "en": ("Message about your {animal} post", "{text}"),
+    },
     "broker_rejected": {
         "ta": (
             "தரகர் கணக்கு நிறுத்தப்பட்டது",

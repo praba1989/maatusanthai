@@ -16,6 +16,7 @@ from billing import credits, orders
 from billing.models import AppSettings, CreditKind, Order, Product
 from billing.providers import Voided, get_provider
 from core import audit
+from core.dates import in_days
 from core.errors import ApiError, JsonValue
 from core.requests import client_ip
 
@@ -320,10 +321,15 @@ def update_settings(request: Request, data: SettingsIn) -> SettingsOut:
 
 @admin_router.get("/orders", **SUPER_ADMIN)
 def admin_orders(
-    request: Request, status: str | None = None, cursor: int | None = None
+    request: Request,
+    status: str | None = None,
+    start: str | None = None,
+    end: str | None = None,
+    cursor: int | None = None,
 ) -> list[AdminOrderOut]:
     current_staff(request, StaffRole.SUPER_ADMIN)
     rows = Order.objects.select_related("product").order_by("-id")
+    rows = rows.filter(in_days("created_at", start, end))
     if status:
         rows = rows.filter(status=status)
     if cursor:

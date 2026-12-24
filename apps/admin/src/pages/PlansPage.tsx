@@ -3,8 +3,11 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import { api } from '../auth';
-import { ConfirmButton, ErrorNotice, Loading, StatusChip, Table } from '../components';
+import { ConfirmButton, Empty, ErrorNotice, Loading, StatusChip, Table, TableBar } from '../components';
+import { DateFilter } from '../DateFilter';
+import { rangeQuery, useDateRange } from '../dateRange';
 import { useI18n } from '../i18n';
+import { useListPages } from '../paging';
 import { unwrap } from '../query';
 
 type AdminProduct = ApiComponents['schemas']['AdminProductOut'];
@@ -65,7 +68,7 @@ function PlanRow({ row }: { row: AdminProduct }) {
         />
       </td>
       <td>{row.sold}</td>
-      <td>
+      <td className="row-actions">
         <ConfirmButton
           label={t.admin.common.save}
           className="primary"
@@ -136,7 +139,12 @@ function AddPlan() {
 export function PlansPage() {
   const { t, language } = useI18n();
   const products = useQuery({ queryKey: ['admin-products'], queryFn: () => unwrap(api.GET('/admin/products')) });
-  const recent = useQuery({ queryKey: ['admin-orders'], queryFn: () => unwrap(api.GET('/admin/orders', { params: { query: {} } })) });
+  const dates = useDateRange();
+  const recent = useQuery({
+    queryKey: ['admin-orders', dates.range.start, dates.range.end],
+    queryFn: () => unwrap(api.GET('/admin/orders', { params: { query: rangeQuery(dates.range) } })),
+  });
+  const orders = useListPages(recent.data, `${dates.range.start}|${dates.range.end}`);
   if (products.isPending) return <Loading />;
   if (products.isError) return <ErrorNotice onRetry={() => void products.refetch()} />;
   const head = [t.admin.field.name, t.admin.plans.price, t.admin.plans.quantity, t.admin.plans.sold, ''];
@@ -144,8 +152,10 @@ export function PlansPage() {
   return (
     <div>
       {(['seller', 'buyer'] as const).map((audience) => (
-        <section key={audience}>
-          <h2>{audience === 'seller' ? t.admin.plans.seller : t.admin.plans.buyer}</h2>
+        <section key={audience} className="panel">
+          <TableBar>
+            <h2>{audience === 'seller' ? t.admin.plans.seller : t.admin.plans.buyer}</h2>
+          </TableBar>
           <Table head={head}>
             {products.data
               .filter((row) => row.product.audience === audience)
@@ -156,10 +166,17 @@ export function PlansPage() {
         </section>
       ))}
       <AddPlan />
-      <h2>{t.admin.plans.orders}</h2>
-      {recent.data && (
+      <section className="panel">
+      <TableBar pager={orders.pager}>
+        <h2>{t.admin.plans.orders}</h2>
+        <DateFilter value={dates} />
+      </TableBar>
+      {recent.isPending && <Loading />}
+      {recent.isError && <ErrorNotice onRetry={() => void recent.refetch()} />}
+      {recent.data?.length === 0 && <Empty>{t.common.empty}</Empty>}
+      {recent.data && recent.data.length > 0 && (
         <Table head={['#', t.admin.field.time, t.admin.field.name, t.admin.plans.price, t.admin.field.status]}>
-          {recent.data.map((o) => (
+          {orders.rows.map((o) => (
             <tr key={o.id}>
               <td>{o.id}</td>
               <td>{date(o.created_at)}</td>
@@ -177,6 +194,7 @@ export function PlansPage() {
           ))}
         </Table>
       )}
+      </section>
     </div>
   );
 }

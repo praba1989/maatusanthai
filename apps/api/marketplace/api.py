@@ -9,6 +9,7 @@ from django_bolt.middleware import rate_limit
 from accounts.auth import MODERATOR, USER, current_staff, current_user
 from accounts.models import User
 from core import audit
+from core.dates import in_days
 from core.errors import ApiError
 from core.ratelimits import burst, rps
 from core.requests import client_ip
@@ -93,7 +94,7 @@ def remove_favourite(request: Request, listing_id: int) -> None:
 def my_favourites(request: Request) -> list[CardOut]:
     user = current_user(request)
     ids = list(Favourite.objects.filter(user=user).order_by("-id").values_list("listing_id", flat=True)[:200])
-    rows = search.live_listings().prefetch_related(search.public_photos_prefetch()).filter(pk__in=ids)
+    rows = search.live_listings(user).prefetch_related(search.public_photos_prefetch()).filter(pk__in=ids)
     by_id = {r.pk: r for r in rows}
     unlocked = search.unlocked_sellers(user, (r.seller_id for r in rows))
     return [search.card(by_id[i], user, set(ids), unlocked) for i in ids if i in by_id]
@@ -186,9 +187,16 @@ def my_enquiries(
 
 
 @admin_router.get("/reports", **MODERATOR)
-def list_reports(request: Request, status: str = "open", cursor: int | None = None) -> ReportPage:
+def list_reports(
+    request: Request,
+    status: str = "open",
+    start: str | None = None,
+    end: str | None = None,
+    cursor: int | None = None,
+) -> ReportPage:
     current_staff(request)
     rows = Report.objects.select_related("listing").filter(status=status).order_by("-id")
+    rows = rows.filter(in_days("created_at", start, end))
     if cursor:
         rows = rows.filter(id__lt=cursor)
     page = list(rows[:51])

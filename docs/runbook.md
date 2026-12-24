@@ -86,7 +86,7 @@ FCM_SERVICE_ACCOUNT_FILE=/run/secrets/firebase.json
 deploy/deploy.sh                       # builds images, migrates, starts everything, waits for /health
 C="docker compose -f deploy/docker-compose.yml --env-file deploy/.env"
 $C exec api python manage.py seed                       # animal types, breeds, plans, sample places
-$C exec api python manage.py create_super_admin         # asks for the email and password
+$C exec api python manage.py create_super_admin you@example.com "Your Name"  # asks for the password
 $C exec api python manage.py check_storage              # must say "Storage is correct"
 ```
 
@@ -94,6 +94,20 @@ $C exec api python manage.py check_storage              # must say "Storage is c
 that a signed link works, and that published files open. Run it after every storage change.
 
 Caddy gets the HTTPS certificates by itself on first start; the DNS names must already point at the server.
+
+### Demo account for Google Play
+
+Google's reviewers cannot receive our login code, so they need an account that already has a PIN:
+
+```bash
+$C exec api python manage.py create_demo_account       # asks for a mobile number and a PIN
+```
+
+It also makes seven sample posts that only the demo account sees. The account never sees real posts.
+
+Use a number that you own and that has no account yet. Five wrong PINs lock the account; run the
+command again with the same number to unlock it. Do the same if a reviewer deletes the account.
+Put the number and the PIN in Play Console under App access, and nowhere else.
 
 ## 5. Daily work
 

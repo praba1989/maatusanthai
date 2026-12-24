@@ -84,13 +84,16 @@ class Listing(models.Model):
         ]
 
 
-# What buyers may see. Use this for every answer or message to a buyer.
-BUYERS_SEE = Q(
+_SHOWN = Q(
     status=ListingStatus.LIVE,
     is_private=False,
     hidden_at__isnull=True,
     seller__broker_rejected_at__isnull=True,
 )
+# What buyers may see. Use this for every answer or message to a buyer.
+BUYERS_SEE = _SHOWN & Q(seller__is_demo=False)
+# What the demo account of the app store reviewers sees instead: made-up posts, no real person's.
+DEMO_SEES = _SHOWN & Q(seller__is_demo=True)
 
 
 class MediaKind(models.TextChoices):

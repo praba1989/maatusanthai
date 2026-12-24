@@ -424,7 +424,7 @@
         "type": "object"
       },
       "AnimalOwner": {
-        "description": "The person a broker posted for. Staff may call them to check the post.",
+        "description": "The person a broker posted for. A super admin may call them to check the post.",
         "properties": {
           "agreed_at": {
             "type": "string"
@@ -439,6 +439,16 @@
             "type": "string"
           },
           "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "phone_last4": {
             "type": "string"
           },
           "village": {
@@ -448,6 +458,7 @@
         "required": [
           "name",
           "phone",
+          "phone_last4",
           "village",
           "agreed_at",
           "maybe_same_animal"
@@ -1643,6 +1654,9 @@
           "animal_type": {
             "type": "string"
           },
+          "created_at": {
+            "type": "string"
+          },
           "district": {
             "anyOf": [
               {
@@ -1656,6 +1670,9 @@
           "id": {
             "type": "integer"
           },
+          "is_private": {
+            "type": "boolean"
+          },
           "price_paise": {
             "anyOf": [
               {
@@ -1666,8 +1683,34 @@
               }
             ]
           },
+          "rejection_en": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "rejection_ta": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "seller_id": {
             "type": "integer"
+          },
+          "seller_language": {
+            "type": "string"
+          },
+          "seller_name": {
+            "type": "string"
           },
           "status": {
             "type": "string"
@@ -1683,6 +1726,12 @@
           "district",
           "price_paise",
           "seller_id",
+          "seller_name",
+          "seller_language",
+          "is_private",
+          "rejection_en",
+          "rejection_ta",
+          "created_at",
           "updated_at"
         ],
         "title": "ListingRow",
@@ -2022,6 +2071,58 @@
           "pending_change"
         ],
         "title": "MediaOut",
+        "type": "object"
+      },
+      "MetricsOut": {
+        "description": "What happened between two dates.",
+        "properties": {
+          "contacts": {
+            "type": "integer"
+          },
+          "enquiries": {
+            "type": "integer"
+          },
+          "income_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "new_users": {
+            "type": "integer"
+          },
+          "posts_approved": {
+            "type": "integer"
+          },
+          "posts_rejected": {
+            "type": "integer"
+          },
+          "posts_sent": {
+            "type": "integer"
+          },
+          "posts_sold": {
+            "type": "integer"
+          },
+          "reports": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "new_users",
+          "posts_sent",
+          "posts_approved",
+          "posts_rejected",
+          "posts_sold",
+          "contacts",
+          "enquiries",
+          "reports",
+          "income_paise"
+        ],
+        "title": "MetricsOut",
         "type": "object"
       },
       "NotificationOut": {
@@ -3449,6 +3550,9 @@
           "broker_rejected": {
             "type": "boolean"
           },
+          "language": {
+            "type": "string"
+          },
           "member_since": {
             "type": "string"
           },
@@ -3481,6 +3585,7 @@
           "user_id",
           "name",
           "phone_last4",
+          "language",
           "account_type",
           "member_since",
           "posts_total",
@@ -3595,6 +3700,37 @@
           "staff"
         ],
         "title": "StaffLoginOut",
+        "type": "object"
+      },
+      "StaffMessageIn": {
+        "properties": {
+          "listing_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "request_id": {
+            "maxLength": 64,
+            "minLength": 8,
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 300,
+            "minLength": 1,
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "request_id"
+        ],
+        "title": "StaffMessageIn",
         "type": "object"
       },
       "StaffOut": {
@@ -3797,6 +3933,60 @@
         "title": "UploadUrlOut",
         "type": "object"
       },
+      "UserContact": {
+        "description": "Full contact details of one user, for super admins only.",
+        "properties": {
+          "alternate_phone": {
+            "type": "string"
+          },
+          "district": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "taluk": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "village": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "alternate_phone",
+          "village",
+          "taluk",
+          "district"
+        ],
+        "title": "UserContact",
+        "type": "object"
+      },
       "UserPage": {
         "properties": {
           "items": {
@@ -3850,6 +4040,9 @@
           "id": {
             "type": "integer"
           },
+          "language": {
+            "type": "string"
+          },
           "name": {
             "type": "string"
           },
@@ -3864,6 +4057,7 @@
           "id",
           "name",
           "phone_last4",
+          "language",
           "account_type",
           "district",
           "posts",
@@ -4055,6 +4249,30 @@
       "get": {
         "operationId": "get_list_audit_logs",
         "parameters": [
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter start",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter end",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
           {
             "allowEmptyValue": false,
             "allowReserved": false,
@@ -4344,6 +4562,30 @@
             "required": false,
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter start",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter end",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -5279,6 +5521,77 @@
         ]
       }
     },
+    "/admin/metrics": {
+      "get": {
+        "operationId": "get_metrics",
+        "parameters": [
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter start",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter end",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MetricsOut"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - A guard of the route denies the user"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Counts between two India dates; both days are included. The demo account is left out.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
     "/admin/orders": {
       "get": {
         "operationId": "get_admin_orders",
@@ -5290,6 +5603,30 @@
             "description": "Parameter status",
             "in": "query",
             "name": "status",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter start",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter end",
+            "in": "query",
+            "name": "end",
             "required": false,
             "schema": {
               "type": "string"
@@ -5649,6 +5986,30 @@
             "required": false,
             "schema": {
               "default": "open",
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter start",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter end",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
               "type": "string"
             }
           },
@@ -6135,6 +6496,30 @@
             "allowEmptyValue": false,
             "allowReserved": false,
             "deprecated": false,
+            "description": "Parameter start",
+            "in": "query",
+            "name": "start",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter end",
+            "in": "query",
+            "name": "end",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
             "description": "Parameter cursor",
             "in": "query",
             "name": "cursor",
@@ -6193,7 +6578,7 @@
             "BearerAuth": []
           }
         ],
-        "summary": "Users by name or the last digits of their number. Full numbers are never shown.",
+        "summary": "Users by name or the last digits of their number. Full numbers are only in `user_contact`.",
         "tags": [
           "admin"
         ]
@@ -6306,6 +6691,131 @@
             "BearerAuth": []
           }
         ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/contact": {
+      "get": {
+        "operationId": "get_user_contact",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter user_id",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserContact"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - A guard of the route denies the user"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Full contact details of one user. Every look is in the audit log, without the number.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/message": {
+      "post": {
+        "operationId": "post_message_user",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter user_id",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StaffMessageIn"
+              }
+            }
+          },
+          "description": "Request body for data",
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - A guard of the route denies the user"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Sends one message in the staff member's own words, to the in-app list and as a push.",
         "tags": [
           "admin"
         ]

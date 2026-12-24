@@ -43,7 +43,9 @@ def match_new_listing(listing_id: int) -> int:
         Q(animal_type_codes__contains=[code]) | Q(recent_animal_type_codes__contains=[code])
     ).values("user_id")
     buyers = (
-        User.objects.filter(district_id=listing.district_id, deleted_at__isnull=True, pk__in=interested)
+        User.objects.filter(
+            district_id=listing.district_id, deleted_at__isnull=True, is_demo=False, pk__in=interested
+        )
         .exclude(pk=listing.seller_id)
         .exclude(pk__in=opted_out)
         .order_by("pk")

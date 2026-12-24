@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('../env', () => ({ API_URL: 'http://api.test' }));
 
 import { AuthProvider } from '../auth';
+import { indiaToday, presetDays } from '../dateRange';
 import { I18nProvider } from '../i18n';
 import { routes } from '../routes';
 
@@ -264,6 +265,29 @@ describe('admin panel', () => {
     await waitFor(() => expect(sent).toEqual({ note: 'Copied photo' }));
   });
 
+  it('turns the pages of a table, and starts at page 1 again for a new filter', async () => {
+    const row = (id: number) => ({ id, status: 'live', animal_type: `Cow ${id}`, district: 'Erode', price_paise: 4500000, seller_id: 3, seller_name: 'Murugan', seller_language: 'ta', is_private: false, rejection_en: null, rejection_ta: null, updated_at: '2026-12-20T10:00:00Z' });
+    let asked = 0;
+    handlers['GET /admin/listings'] = () => {
+      asked += 1;
+      return [200, asked === 1 ? { next_cursor: 30, items: [row(30)] } : { next_cursor: null, items: [row(10)] }];
+    };
+    const user = await logIn();
+    await user.click(screen.getByText('Posts', { selector: 'a' }));
+    expect(await screen.findByText('Cow 30')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('Cow 10')).toBeInTheDocument();
+    expect(screen.queryByText('Cow 30')).not.toBeInTheDocument();
+    expect(screen.getByText('Page 2')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(screen.getByText('Cow 30')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Next page' }));
+    await user.selectOptions(screen.getByLabelText('Status'), 'live');
+    expect(await screen.findByText('Page 1')).toBeInTheDocument();
+  });
+
   it('shows who a broker posted for, with a warning about the same animal', async () => {
     const post = detail(7);
     handlers['GET /admin/listings/7'] = () => [200, {
@@ -289,5 +313,93 @@ describe('admin panel', () => {
     expect(calls).not.toContain('POST /admin/users/4/broker-reject');
     await user.click(screen.getByRole('button', { name: 'Yes' }));
     await waitFor(() => expect(calls).toContain('POST /admin/users/4/broker-reject'));
+  });
+
+  it('shows the full number to a super admin only, and asks the API only on a click', async () => {
+    const row = { id: 4, name: 'Velu', phone_last4: '1234', account_type: 'farmer', district: 'Erode', posts: 3, created_at: '2026-12-01T00:00:00Z', deleted: false, broker_rejected: false };
+    handlers['GET /admin/users'] = () => [200, { next_cursor: null, items: [row] }];
+    handlers['GET /admin/users/4/contact'] = () => [200, { name: 'Velu', phone: '+919812301234', alternate_phone: '', village: 'Perundurai', taluk: null, district: 'Erode' }];
+    const user = await logIn();
+    await user.click(screen.getByText('Users', { selector: 'a' }));
+    await screen.findByText('Velu');
+    expect(screen.queryByRole('button', { name: 'Contact' })).not.toBeInTheDocument();
+    cleanup();
+
+    handlers['POST /admin/auth/login'] = () => [200, { staff: { ...moderator, role: 'super_admin' }, tokens }];
+    sessionStorage.clear();
+    const boss = await logIn();
+    await boss.click(screen.getByText('Users', { selector: 'a' }));
+    await screen.findByText('Velu');
+    expect(calls).not.toContain('GET /admin/users/4/contact');
+    await boss.click(screen.getByRole('button', { name: 'Contact' }));
+    expect(await screen.findByText('+919812301234')).toBeInTheDocument();
+    await boss.click(screen.getByRole('button', { name: 'Close' }));
+    expect(screen.queryByText('+919812301234')).not.toBeInTheDocument();
+  });
+
+  it('says why a post is a draft, and sends the seller a message once', async () => {
+    const row = { id: 7, status: 'draft', animal_type: 'Cow', district: 'Erode', price_paise: 4500000, seller_id: 3, seller_name: 'Murugan', seller_language: 'ta', is_private: false, rejection_en: 'Photos are not clear', rejection_ta: 'படங்கள்', updated_at: '2026-12-20T10:00:00Z' };
+    handlers['GET /admin/listings'] = () => [200, { next_cursor: null, items: [row, { ...row, id: 8, rejection_en: null }, { ...row, id: 9, rejection_en: null, is_private: true }] }];
+    const sent: { text: string; listing_id: number; request_id: string }[] = [];
+    handlers['POST /admin/users/3/message'] = (body) => {
+      sent.push(body as (typeof sent)[number]);
+      return sent.length === 1 ? [400, { code: 'phone_number_in_text', message: '', details: null }] : [204, null];
+    };
+    const user = await logIn();
+    await user.click(screen.getByText('Posts', { selector: 'a' }));
+    expect(await screen.findByText('Rejected', { selector: '.chip' })).toBeInTheDocument();
+    expect(screen.getByText('Photos are not clear')).toBeInTheDocument();
+    expect(screen.getByText('Not finished', { selector: '.chip' })).toBeInTheDocument();
+    expect(screen.getByText('Private', { selector: '.chip' })).toBeInTheDocument();
+
+    const [message] = screen.getAllByRole('button', { name: 'Message' });
+    if (!message) throw new Error('no message button');
+    await user.click(message);
+    expect(screen.getByRole('button', { name: 'Send' })).toBeDisabled();
+    await user.type(screen.getByLabelText('Your message'), 'Please add a photo');
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Remove the phone number from the message.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByText('Message sent to Murugan.')).toBeInTheDocument();
+    expect(sent[1]).toMatchObject({ text: 'Please add a photo', listing_id: 7 });
+    expect(sent[1]?.request_id).toBe(sent[0]?.request_id);
+  });
+
+  it('sends the chosen dates of the dashboard, and opens a list with the same dates', async () => {
+    handlers['GET /admin/metrics'] = () => [200, { new_users: 41, posts_sent: 2, posts_approved: 3, posts_rejected: 4, posts_sold: 5, contacts: 6, enquiries: 7, reports: 8, income_paise: null }];
+    handlers['GET /admin/users'] = () => [200, { next_cursor: null, items: [] }];
+    const asked = (path: string) =>
+      vi.mocked(fetch).mock.calls.map(([input]) => new URL(input instanceof Request ? input.url : String(input))).filter((url) => url.pathname === path).at(-1)?.searchParams;
+    const user = await logIn();
+    await user.click(screen.getByText('Dashboard', { selector: 'a' }));
+    expect(await screen.findByText('41')).toBeInTheDocument();
+    expect(screen.queryByText('Income from plans')).not.toBeInTheDocument();
+    const names = [...screen.getByLabelText<HTMLSelectElement>('Dates').options].map((o) => o.text);
+    expect(names).toEqual(['All', 'Last 7 Days', 'Last 15 Days', 'Last 30 Days', 'Last 6 Months', 'Last 1 Year', 'Custom']);
+    expect(asked('/admin/metrics')?.toString()).toBe('');
+    await user.selectOptions(screen.getByLabelText('Dates'), '7d');
+    await waitFor(() => expect(asked('/admin/metrics')?.get('end')).toBe(indiaToday()));
+
+    await user.selectOptions(screen.getByLabelText('Dates'), 'custom');
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2026-01-05' } });
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2026-01-09' } });
+    await waitFor(() => expect(asked('/admin/metrics')?.toString()).toBe('start=2026-01-05&end=2026-01-09'));
+    await user.click(await screen.findByText('Users joined'));
+    await waitFor(() => expect(asked('/admin/users')?.get('start')).toBe('2026-01-05'));
+    expect(screen.getByLabelText('End date')).toHaveValue('2026-01-09');
+  });
+});
+
+describe('date ranges', () => {
+  it('counts today as the last day', () => {
+    expect(presetDays('7d', '2026-12-24')).toEqual({ start: '2026-12-18', end: '2026-12-24' });
+    expect(presetDays('15d', '2026-12-24').start).toBe('2026-12-10');
+    expect(presetDays('30d', '2026-12-24').start).toBe('2026-11-25');
+    expect(presetDays('6m', '2026-08-31').start).toBe('2026-02-28');
+    expect(presetDays('1y', '2028-02-29').start).toBe('2027-02-28');
+  });
+  it('uses the India day, not the day of the browser', () => {
+    expect(indiaToday(new Date('2026-12-24T18:29:00Z'))).toBe('2026-12-24');
+    expect(indiaToday(new Date('2026-12-24T18:31:00Z'))).toBe('2026-12-25');
   });
 });

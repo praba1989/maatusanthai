@@ -4,12 +4,12 @@ from datetime import datetime
 from typing import Literal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Min, Q
+from django.db.models import Count, Min, Q, Sum
 from django.utils import timezone
 from django_bolt import Request, Router
 
 from accounts.auth import MODERATOR, SUPER_ADMIN, current_staff
-from accounts.models import StaffRole, User
+from accounts.models import Staff, StaffRole, User
 from adminpanel.schemas import (
     AdminListingOut,
     AdminMedia,
@@ -23,25 +23,31 @@ from adminpanel.schemas import (
     ListingPage,
     ListingRow,
     MasterItem,
+    MetricsOut,
     PlacePatch,
     QueueItem,
     ReasonIn,
     ReasonPatch,
     SellerHistory,
+    StaffMessageIn,
+    UserContact,
     UserPage,
     UserRow,
 )
-from billing.models import AppSettings
+from billing.models import AppSettings, Order, OrderStatus
 from catalog.models import AnimalType, Breed, RejectionReason
 from core import audit
+from core.dates import in_days
 from core.errors import ApiError, JsonValue
 from core.requests import client_ip
 from core.security import last_four
 from listings import media_service
 from listings.models import EditStatus, Listing, ListingEdit, ListingMedia, ListingStatusHistory, MediaStatus
+from listings.rules import check_description
 from listings.state_machine import FINAL
 from locations.models import District, State, Taluk, Village
-from marketplace.models import Report
+from marketplace.models import ContactUnlock, Enquiry, Report
+from notifications import service as notifications
 
 router = Router(prefix="/admin", tags=["admin"])
 
@@ -79,6 +85,41 @@ def dashboard(request: Request) -> DashboardOut:
         users=User.objects.filter(deleted_at__isnull=True).count(),
         open_reports=Report.objects.filter(status="open").count(),
         payments_on=AppSettings.load().payments_on,
+    )
+
+
+@router.get("/metrics", **MODERATOR)
+def metrics(request: Request, start: str | None = None, end: str | None = None) -> MetricsOut:
+    """Counts between two India dates; both days are included. The demo account is left out."""
+    staff = current_staff(request)
+    changes = ListingStatusHistory.objects.filter(
+        in_days("created_at", start, end), listing__seller__is_demo=False
+    )
+    created = in_days("created_at", start, end)
+    income = None
+    if staff.role == StaffRole.SUPER_ADMIN:
+        paid = Order.objects.filter(in_days("paid_at", start, end), status=OrderStatus.PAID, is_test=False)
+        income = paid.aggregate(total=Sum("amount_paise"))["total"] or 0
+    # A rejected post can be sent again, so posts are counted, not the times they were sent.
+    first_sent = (
+        ListingStatusHistory.objects.filter(
+            from_status="draft", to_status="pending", listing__seller__is_demo=False
+        )
+        .values("listing_id")
+        .annotate(created_at=Min("created_at"))
+    )
+    return MetricsOut(
+        new_users=User.objects.filter(created, is_demo=False).count(),
+        posts_sent=first_sent.filter(created).count(),
+        posts_approved=Listing.objects.filter(
+            in_days("first_live_at", start, end), first_live_at__isnull=False, seller__is_demo=False
+        ).count(),
+        posts_rejected=changes.filter(to_status="draft", note__startswith="rejected:").count(),
+        posts_sold=changes.filter(to_status="sold", listing__is_private=False).count(),
+        contacts=ContactUnlock.objects.filter(created, buyer__is_demo=False).count(),
+        enquiries=Enquiry.objects.filter(created, buyer__is_demo=False).count(),
+        reports=Report.objects.filter(created, reporter__is_demo=False).count(),
+        income_paise=income,
     )
 
 
@@ -130,8 +171,11 @@ def _admin_media(media: ListingMedia, removals: set[int]) -> AdminMedia:
     if media.status == MediaStatus.READY:
         if media.kind == "photo":
             sizes = media.processed.get("sizes", {})
-            url = media_service.signed_view_url(sizes["800"]) if sizes.get("800") else None
-            large = media_service.signed_view_url(sizes.get("1600") or sizes.get("800")) if sizes else None
+            # A post must open for the moderator even if a photo lacks some sizes.
+            view = sizes.get("800") or sizes.get("320")
+            biggest = sizes.get("1600") or view
+            url = media_service.signed_view_url(view) if view else None
+            large = media_service.signed_view_url(biggest) if biggest else None
         elif media.kind == "video":
             url = (
                 media_service.signed_view_url(media.processed["poster"])
@@ -170,6 +214,7 @@ def _seller(user: User) -> SellerHistory:
         user_id=user.pk,
         name=user.name,
         phone_last4=last_four(user.phone),
+        language=user.language,
         account_type=user.account_type,
         member_since=user.created_at.date().isoformat(),
         posts_total=counts["total"],
@@ -181,7 +226,7 @@ def _seller(user: User) -> SellerHistory:
     )
 
 
-def _owner(listing: Listing) -> AnimalOwner | None:
+def _owner(listing: Listing, staff: Staff) -> AnimalOwner | None:
     person = listing.broker_seller
     if person is None:
         return None
@@ -201,7 +246,8 @@ def _owner(listing: Listing) -> AnimalOwner | None:
         )
     return AnimalOwner(
         name=person.name,
-        phone=person.phone,
+        phone=person.phone if staff.role == StaffRole.SUPER_ADMIN else None,
+        phone_last4=last_four(person.phone),
         village=person.village.name_en,
         agreed_at=person.consent_at.isoformat(),
         maybe_same_animal=same,
@@ -210,7 +256,7 @@ def _owner(listing: Listing) -> AnimalOwner | None:
 
 @router.get("/listings/{listing_id}", **MODERATOR)
 def listing_detail(request: Request, listing_id: int) -> AdminListingOut:
-    current_staff(request)
+    staff = current_staff(request)
     listing = (
         Listing.objects.select_related("animal_type", "breed", "village", "taluk", "district", "seller")
         .select_related("broker_seller__village")
@@ -248,7 +294,7 @@ def listing_detail(request: Request, listing_id: int) -> AdminListingOut:
         ],
         pending_edit=dict(edit.data) if edit else None,
         seller=_seller(listing.seller),
-        owner=_owner(listing),
+        owner=_owner(listing, staff),
         history=[
             HistoryRow(
                 from_status=h.from_status,
@@ -268,13 +314,31 @@ def listings(
     status: str | None = None,
     district_id: int | None = None,
     seller_id: int | None = None,
+    start: str | None = None,
+    end: str | None = None,
     cursor: int | None = None,
     limit: int = 50,
 ) -> ListingPage:
     current_staff(request)
-    rows = Listing.objects.select_related("animal_type", "district").order_by("-id")
-    if status:
+    """Without a status: every post except unfinished drafts and brokers' private records.
+
+    A draft is one of three things, so it has three filters: unfinished, rejected or private.
+    """
+    rows = Listing.objects.select_related("animal_type", "district", "seller", "rejection_reason").order_by(
+        "-id"
+    )
+    unfinished = Q(status="draft", is_private=False, rejection_reason__isnull=True)
+    if status == "unfinished":
+        rows = rows.filter(unfinished)
+    elif status == "rejected":
+        rows = rows.filter(status="draft", is_private=False, rejection_reason__isnull=False)
+    elif status == "private":
+        rows = rows.filter(is_private=True)
+    elif status:
         rows = rows.filter(status=status)
+    else:
+        rows = rows.exclude(unfinished).exclude(is_private=True)
+    rows = rows.filter(in_days("created_at", start, end))
     if district_id:
         rows = rows.filter(district_id=district_id)
     if seller_id:
@@ -292,6 +356,12 @@ def listings(
                 district=r.district.name_en if r.district else None,
                 price_paise=r.price_paise,
                 seller_id=r.seller_id,
+                seller_name=r.seller.name,
+                seller_language=r.seller.language,
+                is_private=r.is_private,
+                rejection_en=r.rejection_reason.text_en if r.rejection_reason else None,
+                rejection_ta=r.rejection_reason.text_ta if r.rejection_reason else None,
+                created_at=r.created_at.isoformat(),
                 updated_at=r.updated_at.isoformat(),
             )
             for r in page[:limit]
@@ -305,10 +375,12 @@ def users(
     request: Request,
     q: str | None = None,
     account_type: Literal["farmer", "trader", "broker"] | None = None,
+    start: str | None = None,
+    end: str | None = None,
     cursor: int | None = None,
     limit: int = 50,
 ) -> UserPage:
-    """Users by name or the last digits of their number. Full numbers are never shown."""
+    """Users by name or the last digits of their number. Full numbers are only in `user_contact`."""
     current_staff(request)
     rows = User.objects.select_related("district").annotate(posts=Count("listings")).order_by("-id")
     if q:
@@ -320,6 +392,7 @@ def users(
         )
     if account_type:
         rows = rows.filter(account_type=account_type)
+    rows = rows.filter(in_days("created_at", start, end))
     if cursor:
         rows = rows.filter(id__lt=cursor)
     limit = max(1, min(limit, 100))
@@ -330,6 +403,7 @@ def users(
                 id=u.pk,
                 name=u.name,
                 phone_last4=last_four(u.phone),
+                language=u.language,
                 account_type=u.account_type,
                 district=u.district.name_en if u.district else None,
                 posts=u.posts,
@@ -341,6 +415,59 @@ def users(
         ],
         next_cursor=page[limit - 1].pk if len(page) > limit else None,
     )
+
+
+@router.get("/users/{user_id}/contact", **SUPER_ADMIN)
+def user_contact(request: Request, user_id: int) -> UserContact:
+    """Full contact details of one user. Every look is in the audit log, without the number."""
+    staff = current_staff(request, StaffRole.SUPER_ADMIN)
+    user = (
+        User.objects.select_related("village", "taluk", "district")
+        .filter(pk=user_id, deleted_at__isnull=True)
+        .first()
+    )
+    if user is None:
+        raise ApiError(404, "not_found", "Not found")
+    audit.record(staff, "user.view_contact", target_type="user", target_id=user.pk, ip=client_ip(request))
+    return UserContact(
+        name=user.name,
+        phone=user.phone or "",
+        alternate_phone=user.alternate_phone,
+        village=user.village.name_en if user.village else None,
+        taluk=user.taluk.name_en if user.taluk else None,
+        district=user.district.name_en if user.district else None,
+    )
+
+
+@router.post("/users/{user_id}/message", status_code=204, **MODERATOR)
+def message_user(request: Request, user_id: int, data: StaffMessageIn) -> None:
+    """Sends one message in the staff member's own words, to the in-app list and as a push."""
+    staff = current_staff(request)
+    text = data.text.strip()
+    if not text:
+        raise ApiError(400, "empty_text", "Write a message")
+    check_description(text)  # messages never contain a phone number
+    user = User.objects.filter(pk=user_id, deleted_at__isnull=True).first()
+    if user is None:
+        raise ApiError(404, "not_found", "Not found")
+    listing = None
+    if data.listing_id is not None:
+        listing = (
+            Listing.objects.select_related("animal_type").filter(pk=data.listing_id, seller=user).first()
+        )
+        if listing is None:
+            raise ApiError(404, "not_found", "Not found")
+    with transaction.atomic():
+        saved = notifications.staff_message(user, text, listing, data.request_id)
+        if saved is not None:
+            audit.record(
+                staff,
+                "user.message",
+                target_type="user",
+                target_id=user.pk,
+                data={"notification_id": saved.pk, "listing_id": data.listing_id},
+                ip=client_ip(request),
+            )
 
 
 # --- Master data (super admin) ------------------------------------------------------------------

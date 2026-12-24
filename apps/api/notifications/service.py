@@ -13,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from accounts.models import User
+from listings.models import Listing
 from notifications import messages
 from notifications.models import DeviceToken, Notification
 from notifications.providers import Push, PushResult, get_provider
@@ -67,6 +68,30 @@ def notify(
         return None
 
 
+def staff_message(user: User, text: str, listing: Listing | None, request_id: str) -> Notification | None:
+    """A message from our team. In the list at once; the push goes out from 7 am to 8 pm."""
+    push_after = next_alert_time(timezone.now())
+    key = f"staff:{user.pk}:{request_id}"
+    if listing is None:
+        return notify(
+            user,
+            "staff_message",
+            {"text": text},
+            {"screen": "home", "view": "buy"},
+            key,
+            push_after,
+        )
+    kind = listing.animal_type
+    return notify(
+        user,
+        "staff_message_post",
+        {"text": text, "animal": kind.name_ta if user.language == "ta" else kind.name_en},
+        {"screen": "my_listing", "listing_id": str(listing.pk), "view": "sell"},
+        key,
+        push_after,
+    )
+
+
 def _push_to_user(user_id: int, title: str, body: str, data: dict[str, str]) -> None:
     provider = get_provider()
     for device in DeviceToken.objects.filter(user_id=user_id):
@@ -110,7 +135,7 @@ def _deliver_for_user(user_id: int, now: datetime) -> int:
             Notification.objects.filter(pk__in=[n.pk for n in alerts]).update(push_after=next_alert_time(now))
             alerts = []
         if alerts:
-            from listings.models import BUYERS_SEE, Listing
+            from listings.models import BUYERS_SEE
 
             live = set(
                 Listing.objects.filter(

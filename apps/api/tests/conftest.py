@@ -1,15 +1,30 @@
+import secrets
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 
 import pytest
 from django.contrib.auth.hashers import make_password
 from django.core.management import call_command
+from django.db import connection
 from django_bolt.testing import TestClient
+from pytest_django import DjangoDbBlocker
 
 from accounts.models import OtpRequest, Staff, StaffRole
 from config.api import api
 
 DEV_CODE = "123456"
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup: None, django_db_blocker: DjangoDbBlocker) -> None:
+    """Test files and local development share the storage buckets, and file names hold these ids.
+
+    So test posts get high ids: a test never overwrites or deletes the photos of a local post.
+    """
+    start = 1_000_000_000 + secrets.randbelow(1_000_000) * 1000
+    with django_db_blocker.unblock(), connection.cursor() as cursor:
+        for table in ("listings", "listing_media"):
+            cursor.execute("SELECT setval(pg_get_serial_sequence(%s, 'id'), %s)", [table, start])
 
 
 @pytest.fixture

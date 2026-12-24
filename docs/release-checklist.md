@@ -26,6 +26,7 @@ Tick each line before sending a build to production. Items marked *(you)* need y
 - [ ] Store listing in Tamil and English: short and full description, screenshots from a small phone, icon, feature graphic
 - [ ] Content rating questionnaire
 - [ ] Data safety form: phone number, approximate and precise location, photos and videos, purchase history; data encrypted in transit; users can delete their account in the app
+- [ ] App access: the number and PIN of the demo account, tried on the release build (docs/runbook.md section 4)
 - [ ] Target audience: adults; app category: Shopping or Business
 - [ ] Location permission explained in the listing: precise location only to place the animal's pin, and only while using the app
 - [ ] Internal testing track first, then closed testing with the pilot farmers, then production in stages (10%, 50%, 100%)

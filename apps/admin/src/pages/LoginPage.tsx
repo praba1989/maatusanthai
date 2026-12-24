@@ -23,7 +23,6 @@ export function LoginPage() {
 
   return (
     <div className="login">
-      <div className="horn-band" />
       <form className="card" onSubmit={(e) => void submit(e)}>
         <img className="logo" src="/logo.webp" width="480" height="236" alt={t.appName} />
         <h1>{t.admin.login.heading}</h1>

@@ -3,11 +3,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useState } from 'react';
 
 import { api } from '../auth';
-import { Empty, ErrorNotice, Hours, Loading } from '../components';
+import { ContactButton } from '../ContactButton';
+import { Empty, ErrorNotice, Hours, Loading, Modal } from '../components';
 import { useI18n } from '../i18n';
+import { MessageButton } from '../MessageButton';
 import { ApiFailure, unwrap } from '../query';
 import { accountTypeText } from './UsersPage';
-import { showOnScreen } from '../scroll';
 
 type QueueItem = ApiComponents['schemas']['QueueItem'];
 type Detail = ApiComponents['schemas']['AdminListingOut'];
@@ -78,6 +79,8 @@ export function QueuePage() {
       const target = event.target as HTMLElement | null;
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return;
       if (event.metaKey || event.ctrlKey || event.altKey || !current || busy) return;
+      // Another window (message, contact) is open: its keys are not for the queue.
+      if (asking === null && document.querySelector('dialog[open]')) return;
       const key = event.key.toLowerCase();
       if (key === 'j') setIndex((i) => Math.min(i + 1, items.length - 1));
       else if (key === 'k') setIndex((i) => Math.max(i - 1, 0));
@@ -92,10 +95,23 @@ export function QueuePage() {
     }
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [current, items.length, rejecting, reasons.data, approve, reject, busy]);
+  }, [asking, current, items.length, rejecting, reasons.data, approve, reject, busy]);
 
   if (queue.isPending) return <Loading />;
   if (queue.isError) return <ErrorNotice onRetry={() => void queue.refetch()} />;
+
+  if (items.length === 0) {
+    return (
+      <div className="panel">
+        {notice && (
+          <p className="notice" role="alert">
+            {notice}
+          </p>
+        )}
+        <Empty>{t.admin.queue.empty}</Empty>
+      </div>
+    );
+  }
 
   return (
     <div className="queue">
@@ -106,7 +122,6 @@ export function QueuePage() {
             {notice}
           </p>
         )}
-        {items.length === 0 && <Empty>{t.admin.queue.empty}</Empty>}
         <ul>
           {items.map((item, i) => (
             <li key={`${item.kind}-${item.listing_id}`}>
@@ -148,21 +163,23 @@ export function QueuePage() {
           </div>
 
           {open === 'approve' && (
-            <div className="card" role="dialog" aria-label={t.admin.queue.approveConfirm} ref={showOnScreen}>
-              <p className="notice">
+            <Modal enterAccepts label={t.admin.queue.approveConfirm} onClose={() => setAsking(null)}>
+              <p className="question">
                 #{current.listing_id}: {t.admin.queue.approveConfirm}
               </p>
-              <button type="button" className="primary" autoFocus disabled={busy} onClick={() => approve.mutate(current.listing_id)}>
+              <div className="actions">
+              <button type="button" className="primary" disabled={busy} onClick={() => approve.mutate(current.listing_id)}>
                 {t.admin.common.yes}
               </button>
               <button type="button" onClick={() => setAsking(null)}>
                 {t.admin.common.no}
               </button>
-            </div>
+              </div>
+            </Modal>
           )}
           {rejecting && (
-            <div className="card" role="dialog" aria-label={t.admin.queue.chooseReason} ref={showOnScreen}>
-              <h3>{t.admin.queue.chooseReason}</h3>
+            <Modal label={t.admin.queue.chooseReason} onClose={() => setAsking(null)}>
+              <h2>{t.admin.queue.chooseReason}</h2>
               <label>
                 {t.admin.queue.note}
                 <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} />
@@ -181,7 +198,7 @@ export function QueuePage() {
                   </li>
                 ))}
               </ol>
-            </div>
+            </Modal>
           )}
         </section>
       )}
@@ -238,10 +255,14 @@ export function ListingDetail({ listing }: { listing: Detail }) {
           {seller.name} · ****{seller.phone_last4} · {accountTypeText(seller.account_type, t)}
           {seller.broker_rejected && ` · ${t.admin.broker.stopped}`}
         </p>
+        <div className="actions">
+          <MessageButton userId={seller.user_id} name={seller.name} language={seller.language} listingId={listing.id} />
+          <ContactButton userId={seller.user_id} />
+        </div>
         {listing.owner && (
           <>
             <p>
-              {t.admin.queue.owner}: <strong>{listing.owner.name}</strong> · <a href={`tel:${listing.owner.phone}`}>{listing.owner.phone}</a> · {listing.owner.village}
+              {t.admin.queue.owner}: <strong>{listing.owner.name}</strong> · {listing.owner.phone ? <a href={`tel:${listing.owner.phone}`}>{listing.owner.phone}</a> : `****${listing.owner.phone_last4}`} · {listing.owner.village}
             </p>
             <p>{fill(t.admin.queue.ownerAgreed, { date: listing.owner.agreed_at })}</p>
             {listing.owner.maybe_same_animal.length > 0 && (

@@ -20,7 +20,7 @@ from django.utils.dateparse import parse_datetime
 from accounts.models import AccountType, User
 from core.errors import ApiError
 from listings import media_service
-from listings.models import BUYERS_SEE, Listing, ListingMedia, MediaKind, MediaStatus
+from listings.models import BUYERS_SEE, DEMO_SEES, Listing, ListingMedia, MediaKind, MediaStatus
 from marketplace.models import ContactUnlock, Favourite
 from marketplace.schemas import CardOut, Photo, Point
 
@@ -165,8 +165,10 @@ def _encode(value: dict[str, object]) -> str:
     return base64.urlsafe_b64encode(json.dumps(value, separators=(",", ":")).encode()).decode()
 
 
-def live_listings() -> QuerySet[Listing]:
-    return Listing.objects.filter(BUYERS_SEE).select_related("village", "taluk", "district", "seller")
+def live_listings(viewer: User | None = None) -> QuerySet[Listing]:
+    """The posts this person may see. Without a login (the website) that is every real post."""
+    shown = DEMO_SEES if viewer is not None and viewer.is_demo else BUYERS_SEE
+    return Listing.objects.filter(shown).select_related("village", "taluk", "district", "seller")
 
 
 def newest_first(rows: QuerySet[Listing], cursor: str | None) -> tuple[list[Listing], str | None]:
@@ -193,7 +195,7 @@ def newest_first(rows: QuerySet[Listing], cursor: str | None) -> tuple[list[List
 def search(user: User, f: Filters) -> tuple[list[CardOut], str | None]:
     if f.by_distance and f.by_place:
         raise ApiError(400, "filter_conflict", "Filter by place or by distance, not both")
-    rows = live_listings().prefetch_related(public_photos_prefetch())
+    rows = live_listings(user).prefetch_related(public_photos_prefetch())
     for field in ("state_id", "district_id", "taluk_id", "animal_type_id", "breed_id"):
         value = getattr(f, field)
         if value is not None:

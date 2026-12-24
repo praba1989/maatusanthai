@@ -1,45 +1,49 @@
-import { useInfiniteQuery } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 
 import { api } from '../auth';
-import { Empty, ErrorNotice, Loading, Table } from '../components';
+import { Empty, ErrorNotice, Loading, Table, TableBar } from '../components';
+import { DateFilter } from '../DateFilter';
+import { rangeQuery, useDateRange } from '../dateRange';
 import { useI18n } from '../i18n';
+import { PAGE_SIZE, useCursorPages } from '../paging';
 import { unwrap } from '../query';
 
 export function AuditLogPage() {
   const { t, language } = useI18n();
+  const dates = useDateRange();
   const pages = useInfiniteQuery({
-    queryKey: ['audit'],
+    queryKey: ['audit', dates.range.start, dates.range.end],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
-      unwrap(api.GET('/admin/audit-logs', { params: { query: pageParam ? { cursor: pageParam } : {} } })),
+      unwrap(api.GET('/admin/audit-logs', { params: { query: { limit: PAGE_SIZE, ...rangeQuery(dates.range), ...(pageParam ? { cursor: pageParam } : {}) } } })),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
-  const rows = pages.data?.pages.flatMap((p) => p.items) ?? [];
+  const staff = useQuery({ queryKey: ['staff'], queryFn: () => unwrap(api.GET('/admin/staff')) });
+  const staffName = (id: number | null) => (id === null ? '—' : (staff.data?.find((s) => s.id === id)?.name ?? `#${id}`));
+  const { rows, pager } = useCursorPages(pages, `${dates.range.start}|${dates.range.end}`);
   const time = (iso: string) =>
     new Date(iso).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN', { timeZone: 'Asia/Kolkata' });
   return (
-    <div>
+    <div className="panel">
+      <TableBar pager={pager}>
+        <DateFilter value={dates} />
+      </TableBar>
       {pages.isPending && <Loading />}
       {pages.isError && <ErrorNotice onRetry={() => void pages.refetch()} />}
       {pages.isSuccess && rows.length === 0 && <Empty>{t.common.empty}</Empty>}
       {rows.length > 0 && (
-        <Table head={[t.admin.field.time, 'Staff', t.admin.field.action, t.admin.field.target]}>
+        <Table head={[t.admin.field.time, t.admin.nav.staff, t.admin.field.action, t.admin.field.target]}>
           {rows.map((r) => (
             <tr key={r.id}>
               <td>{time(r.created_at)}</td>
-              <td>{r.staff_id ?? '—'}</td>
-              <td>{r.action}</td>
+              <td><strong>{staffName(r.staff_id)}</strong></td>
+              <td><code>{r.action}</code></td>
               <td>
                 {r.target_type} {r.target_id}
               </td>
             </tr>
           ))}
         </Table>
-      )}
-      {pages.hasNextPage && (
-        <button type="button" onClick={() => void pages.fetchNextPage()}>
-          {t.admin.common.loadMore}
-        </button>
       )}
     </div>
   );

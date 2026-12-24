@@ -22,8 +22,8 @@ from marketplace.schemas import ContactOut, DetailOut, LocationOut, SellerOut, V
 from notifications import events
 
 
-def _live(listing_id: int) -> Listing:
-    listing = search.live_listings().filter(pk=listing_id).first()
+def _live(viewer: User, listing_id: int) -> Listing:
+    listing = search.live_listings(viewer).filter(pk=listing_id).first()
     if listing is None:
         raise ApiError(404, "not_found", "This animal is no longer available")
     return listing
@@ -40,7 +40,7 @@ def contacts_left(user: User) -> int | None:
 
 
 def detail(user: User, listing_id: int) -> DetailOut:
-    rows = search.live_listings().prefetch_related(search.public_photos_prefetch())
+    rows = search.live_listings(user).prefetch_related(search.public_photos_prefetch())
     listing = rows.filter(pk=listing_id).first()
     if listing is None:
         raise ApiError(404, "not_found", "This animal is no longer available")
@@ -100,7 +100,7 @@ def unlock(buyer: User, listing_id: int) -> ContactOut:
     """
     with transaction.atomic():
         User.objects.select_for_update().filter(pk=buyer.pk).first()
-        listing = _live(listing_id)
+        listing = _live(buyer, listing_id)
         seller = listing.seller
         if seller.pk == buyer.pk:
             raise ApiError(400, "cannot_unlock_self", "This is your own animal")
@@ -133,7 +133,7 @@ def unlock(buyer: User, listing_id: int) -> ContactOut:
 
 
 def create_enquiry(buyer: User, listing_id: int, kind: str) -> Enquiry:
-    listing = _live(listing_id)
+    listing = _live(buyer, listing_id)
     if listing.seller_id == buyer.pk:
         raise ApiError(400, "own_listing", "This is your own animal")
     if kind in (EnquiryKind.CALL, EnquiryKind.WHATSAPP):
@@ -191,7 +191,7 @@ def visit_location(buyer: User, enquiry_id: int) -> LocationOut:
     listing = enquiry.listing
     if enquiry.visit_status != VisitStatus.ACCEPTED:
         raise ApiError(403, "visit_not_accepted", "The seller has not accepted your visit yet")
-    if not search.live_listings().filter(pk=listing.pk).exists():
+    if not search.live_listings(buyer).filter(pk=listing.pk).exists():
         raise ApiError(404, "not_found", "This animal is no longer available")
     if listing.latitude is None or listing.longitude is None:
         raise ApiError(404, "not_found", "This animal is no longer available")
@@ -204,7 +204,7 @@ def visit_location(buyer: User, enquiry_id: int) -> LocationOut:
 
 def set_favourite(user: User, listing_id: int, on: bool) -> None:
     if on:
-        _live(listing_id)
+        _live(user, listing_id)
         Favourite.objects.get_or_create(user=user, listing_id=listing_id)
     else:
         Favourite.objects.filter(user=user, listing_id=listing_id).delete()
@@ -212,7 +212,9 @@ def set_favourite(user: User, listing_id: int, on: bool) -> None:
 
 def report(user: User, listing_id: int, reason: str, note: str) -> Report:
     listing = Listing.objects.filter(
-        pk=listing_id, status__in=[ListingStatus.LIVE, ListingStatus.ON_HOLD]
+        pk=listing_id,
+        status__in=[ListingStatus.LIVE, ListingStatus.ON_HOLD],
+        seller__is_demo=user.is_demo,
     ).first()
     if listing is None:
         raise ApiError(404, "not_found", "Post not found")

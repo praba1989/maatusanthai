@@ -24,8 +24,7 @@ export function StatusPage() {
   }
 
   return (
-    <section>
-      <h2>{t.admin.serviceStatus}</h2>
+    <section className="narrow">
       <ul className="status-list">
         {services.map((name) => {
           const ok = health.data.services[name];

@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { api } from '../auth';
-import { ErrorNotice, Loading } from '../components';
+import { ErrorNotice, Loading, Modal } from '../components';
 import { useI18n } from '../i18n';
 import { unwrap } from '../query';
 
@@ -23,22 +23,23 @@ export function SettingsPage() {
   if (query.isError) return <ErrorNotice onRetry={() => void query.refetch()} />;
   const on = query.data.payments_on;
   return (
-    <div className="card">
+    <div className="card narrow">
       <p>{on ? t.admin.plans.paymentsOn : t.admin.plans.paymentsOff}</p>
-      {!confirming ? (
-        <button type="button" className={on ? 'danger' : 'primary'} onClick={() => setConfirming(true)}>
-          {on ? t.admin.plans.turnPaymentsOff : t.admin.plans.turnPaymentsOn}
-        </button>
-      ) : (
-        <div role="dialog" aria-label={t.admin.plans.confirmPayments}>
-          <p className="notice">{t.admin.plans.confirmPayments}</p>
+      <button type="button" className={on ? 'danger' : 'primary'} onClick={() => setConfirming(true)}>
+        {on ? t.admin.plans.turnPaymentsOff : t.admin.plans.turnPaymentsOn}
+      </button>
+      {confirming && (
+        <Modal label={t.admin.plans.confirmPayments} onClose={() => setConfirming(false)}>
+          <p className="question">{t.admin.plans.confirmPayments}</p>
+          <div className="actions">
           <button type="button" className="primary" disabled={save.isPending} onClick={() => save.mutate(!on)}>
             {t.admin.common.yes}
           </button>
           <button type="button" onClick={() => setConfirming(false)}>
             {t.admin.common.no}
           </button>
-        </div>
+          </div>
+        </Modal>
       )}
       {save.isError && <ErrorNotice />}
     </div>

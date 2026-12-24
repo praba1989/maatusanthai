@@ -196,7 +196,11 @@ def test_admins_see_the_owner_and_posts_that_may_be_the_same_animal(
     twice = f.listing(seller=owner, status="live")
     staff = staff_login("moderator")
     body = client.get(f"/admin/listings/{item.pk}", headers=staff.headers).json()
-    assert (body["owner"]["name"], body["owner"]["phone"]) == (OWNER_NAME, OWNER_PHONE)
+    assert (body["owner"]["name"], body["owner"]["phone_last4"]) == (OWNER_NAME, OWNER_PHONE[-4:])
+    assert body["owner"]["phone"] is None and OWNER_PHONE not in str(body)
+    boss = staff_login("super_admin")
+    full = client.get(f"/admin/listings/{item.pk}", headers=boss.headers).json()
+    assert full["owner"]["phone"] == OWNER_PHONE
     assert body["owner"]["maybe_same_animal"] == [twice.pk]
     assert client.get(f"/admin/listings/{twice.pk}", headers=staff.headers).json()["owner"] is None
     found = client.get("/admin/users?account_type=broker", headers=staff.headers).json()["items"]

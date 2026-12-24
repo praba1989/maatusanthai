@@ -37,7 +37,9 @@ async function requestTokens(): Promise<boolean> {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ refresh_token: token }),
-  });
+  }).catch(() => null);
+  // No connection: keep the token, so the next try can still use it.
+  if (!response) return false;
   if (!response.ok) {
     sessionStorage.removeItem(REFRESH_KEY);
     accessToken = null;

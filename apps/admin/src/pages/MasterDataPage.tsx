@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import { api, useAuth } from '../auth';
-import { ConfirmButton, ErrorNotice, Loading, Table } from '../components';
+import { ActiveChip, ConfirmButton, ErrorNotice, Loading, Table, TableBar } from '../components';
 import { useI18n } from '../i18n';
+import { useListPages } from '../paging';
 import { unwrap } from '../query';
 
 type Item = ApiComponents['schemas']['MasterItem'];
@@ -21,6 +22,7 @@ export function MasterDataPage() {
   const breeds = useQuery({ queryKey: ['master', 'breeds'], queryFn: () => unwrap(api.GET('/admin/master-data/breeds', { params: { query: {} } })) });
   const reasons = useQuery({ queryKey: ['master', 'rejection-reasons'], queryFn: () => unwrap(api.GET('/admin/master-data/rejection-reasons')) });
   const current = { 'animal-types': types, breeds, 'rejection-reasons': reasons }[kind];
+  const { rows, pager } = useListPages(current.data, kind);
 
   const toggle = useMutation({
     mutationFn: async (item: Item) => {
@@ -68,7 +70,9 @@ export function MasterDataPage() {
   const typeName = (id: number | null | undefined) => types.data?.find((x) => x.id === id)?.name_en ?? '';
 
   return (
-    <div>
+    <>
+    <div className="panel">
+      <TableBar pager={pager}>
       <div role="tablist" className="tabs">
         {tabs.map(([k, label]) => (
           <button key={k} type="button" role="tab" aria-selected={k === kind} onClick={() => setKind(k)}>
@@ -76,12 +80,13 @@ export function MasterDataPage() {
           </button>
         ))}
       </div>
+      </TableBar>
       {toggle.isError && <ErrorNotice />}
       {current.isPending && <Loading />}
       {current.isError && <ErrorNotice onRetry={() => void current.refetch()} />}
       {current.data && (
         <Table head={[t.admin.field.code, t.admin.field.nameTa, t.admin.field.nameEn, t.admin.field.active, '']}>
-          {current.data.map((item) => (
+          {rows.map((item) => (
             <tr key={item.id} className={item.active ? '' : 'muted'}>
               <td>
                 {item.code}
@@ -89,8 +94,8 @@ export function MasterDataPage() {
               </td>
               <td>{item.name_ta}</td>
               <td>{item.name_en}</td>
-              <td>{item.active ? t.admin.common.yes : t.admin.common.no}</td>
-              <td>
+              <td><ActiveChip active={item.active} /></td>
+              <td className="row-actions">
                 {canEdit && (
                   <ConfirmButton label={item.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={toggle.isPending} onYes={() => toggle.mutate(item)} />
                 )}
@@ -99,6 +104,7 @@ export function MasterDataPage() {
           ))}
         </Table>
       )}
+    </div>
       {canEdit && kind !== 'animal-types' && (
         <form className="card inline-form" onSubmit={submit}>
           {kind === 'breeds' && (
@@ -119,6 +125,6 @@ export function MasterDataPage() {
           {add.isError && <ErrorNotice />}
         </form>
       )}
-    </div>
+    </>
   );
 }

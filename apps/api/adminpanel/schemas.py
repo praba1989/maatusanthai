@@ -17,6 +17,20 @@ class DashboardOut(msgspec.Struct):
     payments_on: bool
 
 
+class MetricsOut(msgspec.Struct):
+    """What happened between two dates."""
+
+    new_users: int
+    posts_sent: int  # sent for approval for the first time
+    posts_approved: int  # shown to buyers for the first time
+    posts_rejected: int
+    posts_sold: int
+    contacts: int  # buyers who opened a seller's contact
+    enquiries: int
+    reports: int
+    income_paise: int | None  # paid plans without tests and refunds; super admins only
+
+
 class QueueItem(msgspec.Struct):
     listing_id: int
     kind: Literal["new_post", "edit"]
@@ -42,6 +56,7 @@ class SellerHistory(msgspec.Struct):
     user_id: int
     name: str
     phone_last4: str
+    language: str
     account_type: str
     member_since: str
     posts_total: int
@@ -53,10 +68,11 @@ class SellerHistory(msgspec.Struct):
 
 
 class AnimalOwner(msgspec.Struct):
-    """The person a broker posted for. Staff may call them to check the post."""
+    """The person a broker posted for. A super admin may call them to check the post."""
 
     name: str
-    phone: str
+    phone: str | None  # only for a super admin
+    phone_last4: str
     village: str
     agreed_at: str  # when the broker confirmed that this person agreed
     # Open posts of the same kind of animal, by the owner or by another broker for the same number.
@@ -103,6 +119,12 @@ class ListingRow(msgspec.Struct):
     district: str | None
     price_paise: int | None
     seller_id: int
+    seller_name: str
+    seller_language: str
+    is_private: bool  # a broker's own record; buyers do not see it
+    rejection_en: str | None  # why a draft was sent back to the seller
+    rejection_ta: str | None
+    created_at: str
     updated_at: str
 
 
@@ -115,12 +137,30 @@ class UserRow(msgspec.Struct):
     id: int
     name: str
     phone_last4: str
+    language: str
     account_type: str
     district: str | None
     posts: int
     deleted: bool
     broker_rejected: bool
     created_at: str
+
+
+class StaffMessageIn(msgspec.Struct, forbid_unknown_fields=True):
+    text: Annotated[str, msgspec.Meta(min_length=1, max_length=300)]
+    request_id: Annotated[str, msgspec.Meta(min_length=8, max_length=64)]  # the same id is sent only once
+    listing_id: int | None = None  # the post the message is about
+
+
+class UserContact(msgspec.Struct):
+    """Full contact details of one user, for super admins only."""
+
+    name: str
+    phone: str
+    alternate_phone: str
+    village: str | None
+    taluk: str | None
+    district: str | None
 
 
 class UserPage(msgspec.Struct):

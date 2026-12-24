@@ -36,6 +36,8 @@ class User(models.Model):
     pin_attempts = models.PositiveSmallIntegerField(default=0, db_default=0)
     # Set when an admin rejects this broker: no new posts, and the live ones are hidden from buyers.
     broker_rejected_at = models.DateTimeField(null=True)
+    # For app store reviewers: sees only demo posts, and nobody else sees its posts.
+    is_demo = models.BooleanField(default=False, db_default=False)
     profile_completed_at = models.DateTimeField(null=True)
     deleted_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)

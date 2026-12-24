@@ -3,8 +3,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
 import { api, useAuth } from '../auth';
-import { ConfirmButton, Empty, ErrorNotice, Loading, Table } from '../components';
+import { ActiveChip, ConfirmButton, Empty, ErrorNotice, Loading, Table, TableBar } from '../components';
 import { useI18n } from '../i18n';
+import { useListPages } from '../paging';
 import { unwrap } from '../query';
 
 type Place = ApiComponents['schemas']['AdminPlace'];
@@ -25,6 +26,7 @@ export function LocationsPage() {
     queryFn: () =>
       unwrap(api.GET('/admin/locations', { params: { query: { level, ...(parent ? { parent_id: parent.id } : {}) } } })),
   });
+  const { rows, pager } = useListPages(places.data, `${level}|${parent?.id ?? 0}`);
   const toggle = useMutation({
     mutationFn: (place: Place) =>
       unwrap(
@@ -37,7 +39,8 @@ export function LocationsPage() {
   });
 
   return (
-    <div>
+    <div className="panel">
+      <TableBar pager={pager}>
       <nav className="crumbs" aria-label={t.admin.nav.locations}>
         <button type="button" onClick={() => setPath([])}>
           {t.admin.nav.locations}
@@ -48,13 +51,14 @@ export function LocationsPage() {
           </button>
         ))}
       </nav>
+      </TableBar>
       {toggle.isError && <ErrorNotice />}
       {places.isPending && <Loading />}
       {places.isError && <ErrorNotice onRetry={() => void places.refetch()} />}
       {places.data?.length === 0 && <Empty>{t.common.empty}</Empty>}
       {places.data && places.data.length > 0 && (
         <Table head={[t.admin.field.code, t.admin.field.nameTa, t.admin.field.nameEn, t.admin.field.active, '']}>
-          {places.data.map((p) => (
+          {rows.map((p) => (
             <tr key={p.id} className={p.active ? '' : 'muted'}>
               <td>
                 {p.lgd_code}
@@ -70,8 +74,8 @@ export function LocationsPage() {
                 )}
               </td>
               <td>{p.name_en}</td>
-              <td>{p.active ? t.admin.common.yes : t.admin.common.no}</td>
-              <td>
+              <td><ActiveChip active={p.active} /></td>
+              <td className="row-actions">
                 {staff?.role === 'super_admin' && (
                   <ConfirmButton label={p.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={toggle.isPending} onYes={() => toggle.mutate(p)} />
                 )}

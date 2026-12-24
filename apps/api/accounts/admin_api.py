@@ -22,6 +22,7 @@ from accounts.schemas import (
     TokensOut,
 )
 from core import audit
+from core.dates import in_days
 from core.errors import ApiError, JsonValue
 from core.ratelimits import burst, rps
 from core.requests import client_ip
@@ -147,10 +148,16 @@ def update_staff(request: Request, staff_id: int, data: StaffPatchIn) -> StaffOu
 
 
 @router.get("/audit-logs", **SUPER_ADMIN)
-def list_audit_logs(request: Request, cursor: int | None = None, limit: int = 50) -> Page:
+def list_audit_logs(
+    request: Request,
+    start: str | None = None,
+    end: str | None = None,
+    cursor: int | None = None,
+    limit: int = 50,
+) -> Page:
     current_staff(request, StaffRole.SUPER_ADMIN)
     limit = max(1, min(limit, 100))
-    rows = AuditLog.objects.order_by("-id")
+    rows = AuditLog.objects.filter(in_days("created_at", start, end)).order_by("-id")
     if cursor is not None:
         rows = rows.filter(id__lt=cursor)
     items = list(rows[: limit + 1])

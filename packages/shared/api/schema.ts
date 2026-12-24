@@ -310,6 +310,23 @@ export interface paths {
         patch: operations["patch_update_reason"];
         trace?: never;
     };
+    "/admin/metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counts between two India dates; both days are included. The demo account is left out. */
+        get: operations["get_metrics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/orders": {
         parameters: {
             query?: never;
@@ -480,7 +497,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Users by name or the last digits of their number. Full numbers are never shown. */
+        /** Users by name or the last digits of their number. Full numbers are only in `user_contact`. */
         get: operations["get_users"];
         put?: never;
         post?: never;
@@ -516,6 +533,40 @@ export interface paths {
         get?: never;
         put?: never;
         post: operations["post_restore_broker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}/contact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full contact details of one user. Every look is in the audit log, without the number. */
+        get: operations["get_user_contact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}/message": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sends one message in the staff member's own words, to the in-app list and as a push. */
+        post: operations["post_message_user"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1398,13 +1449,14 @@ export interface components {
         };
         /**
          * AnimalOwner
-         * @description The person a broker posted for. Staff may call them to check the post.
+         * @description The person a broker posted for. A super admin may call them to check the post.
          */
         AnimalOwner: {
             agreed_at: string;
             maybe_same_animal: number[];
             name: string;
-            phone: string;
+            phone: string | null;
+            phone_last4: string;
             village: string;
         };
         /** AnimalTypeIn */
@@ -1670,10 +1722,16 @@ export interface components {
         /** ListingRow */
         ListingRow: {
             animal_type: string;
+            created_at: string;
             district: string | null;
             id: number;
+            is_private: boolean;
             price_paise: number | null;
+            rejection_en: string | null;
+            rejection_ta: string | null;
             seller_id: number;
+            seller_language: string;
+            seller_name: string;
             status: string;
             updated_at: string;
         };
@@ -1755,6 +1813,21 @@ export interface components {
             pending_change: boolean;
             status: string;
             url: string | null;
+        };
+        /**
+         * MetricsOut
+         * @description What happened between two dates.
+         */
+        MetricsOut: {
+            contacts: number;
+            enquiries: number;
+            income_paise: number | null;
+            new_users: number;
+            posts_approved: number;
+            posts_rejected: number;
+            posts_sent: number;
+            posts_sold: number;
+            reports: number;
         };
         /** NotificationOut */
         NotificationOut: {
@@ -2076,6 +2149,7 @@ export interface components {
         SellerHistory: {
             account_type: string;
             broker_rejected: boolean;
+            language: string;
             member_since: string;
             name: string;
             phone_last4: string;
@@ -2111,6 +2185,13 @@ export interface components {
         StaffLoginOut: {
             staff: components["schemas"]["StaffOut"];
             tokens: components["schemas"]["TokensOut"];
+        };
+        /** StaffMessageIn */
+        StaffMessageIn: {
+            /** @default null */
+            listing_id: number | null;
+            request_id: string;
+            text: string;
         };
         /** StaffOut */
         StaffOut: {
@@ -2166,6 +2247,18 @@ export interface components {
             method: string;
             upload_url: string;
         };
+        /**
+         * UserContact
+         * @description Full contact details of one user, for super admins only.
+         */
+        UserContact: {
+            alternate_phone: string;
+            district: string | null;
+            name: string;
+            phone: string;
+            taluk: string | null;
+            village: string | null;
+        };
         /** UserPage */
         UserPage: {
             items: components["schemas"]["UserRow"][];
@@ -2179,6 +2272,7 @@ export interface components {
             deleted: boolean;
             district: string | null;
             id: number;
+            language: string;
             name: string;
             phone_last4: string;
             posts: number;
@@ -2235,6 +2329,10 @@ export interface operations {
     get_list_audit_logs: {
         parameters: {
             query?: {
+                /** @description Parameter start */
+                start?: string;
+                /** @description Parameter end */
+                end?: string;
                 /** @description Parameter cursor */
                 cursor?: number;
                 /** @description Parameter limit */
@@ -2457,6 +2555,10 @@ export interface operations {
                 district_id?: number;
                 /** @description Parameter seller_id */
                 seller_id?: number;
+                /** @description Parameter start */
+                start?: string;
+                /** @description Parameter end */
+                end?: string;
                 /** @description Parameter cursor */
                 cursor?: number;
                 /** @description Parameter limit */
@@ -3164,11 +3266,63 @@ export interface operations {
             };
         };
     };
+    get_metrics: {
+        parameters: {
+            query?: {
+                /** @description Parameter start */
+                start?: string;
+                /** @description Parameter end */
+                end?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MetricsOut"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - A guard of the route denies the user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     get_admin_orders: {
         parameters: {
             query?: {
                 /** @description Parameter status */
                 status?: string;
+                /** @description Parameter start */
+                start?: string;
+                /** @description Parameter end */
+                end?: string;
                 /** @description Parameter cursor */
                 cursor?: number;
             };
@@ -3444,6 +3598,10 @@ export interface operations {
             query?: {
                 /** @description Parameter status */
                 status?: string;
+                /** @description Parameter start */
+                start?: string;
+                /** @description Parameter end */
+                end?: string;
                 /** @description Parameter cursor */
                 cursor?: number;
             };
@@ -3815,6 +3973,10 @@ export interface operations {
                 q?: string;
                 /** @description Parameter account_type */
                 account_type?: "farmer" | "trader" | "broker";
+                /** @description Parameter start */
+                start?: string;
+                /** @description Parameter end */
+                end?: string;
                 /** @description Parameter cursor */
                 cursor?: number;
                 /** @description Parameter limit */
@@ -3925,6 +4087,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["BrokerDecisionOut"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - A guard of the route denies the user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_user_contact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter user_id */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserContact"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - A guard of the route denies the user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_message_user: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter user_id */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        /** @description Request body for data */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffMessageIn"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null;
                 };
             };
             /** @description Unauthorized - The request has no valid credential */

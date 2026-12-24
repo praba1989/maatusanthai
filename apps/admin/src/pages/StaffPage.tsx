@@ -2,14 +2,16 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import { api } from '../auth';
-import { ConfirmButton, ErrorNotice, Loading, Table } from '../components';
+import { ActiveChip, ConfirmButton, ErrorNotice, Loading, Table, TableBar } from '../components';
 import { useI18n } from '../i18n';
+import { useListPages } from '../paging';
 import { unwrap } from '../query';
 
 export function StaffPage() {
   const { t } = useI18n();
   const client = useQueryClient();
   const list = useQuery({ queryKey: ['staff'], queryFn: () => unwrap(api.GET('/admin/staff')) });
+  const { rows, pager } = useListPages(list.data);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -37,25 +39,28 @@ export function StaffPage() {
 
   const roleName = (r: string) => (r === 'super_admin' ? t.admin.staff.superAdmin : t.admin.staff.moderator);
   return (
-    <div>
+    <>
+    <div className="panel">
+      <TableBar pager={pager} />
       {toggle.isError && <ErrorNotice />}
       {list.isPending && <Loading />}
       {list.isError && <ErrorNotice onRetry={() => void list.refetch()} />}
       {list.data && (
         <Table head={[t.admin.field.name, t.admin.field.email, t.admin.field.role, t.admin.field.active, '']}>
-          {list.data.map((s) => (
+          {rows.map((s) => (
             <tr key={s.id} className={s.active ? '' : 'muted'}>
-              <td>{s.name}</td>
+              <td><strong>{s.name}</strong></td>
               <td>{s.email}</td>
               <td>{roleName(s.role)}</td>
-              <td>{s.active ? t.admin.common.yes : t.admin.common.no}</td>
-              <td>
+              <td><ActiveChip active={s.active} /></td>
+              <td className="row-actions">
                 <ConfirmButton label={s.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={toggle.isPending} onYes={() => toggle.mutate({ id: s.id, active: !s.active })} />
               </td>
             </tr>
           ))}
         </Table>
       )}
+    </div>
       <form className="card inline-form" onSubmit={submit}>
         <h3>{t.admin.staff.addStaff}</h3>
         <input aria-label={t.admin.field.name} placeholder={t.admin.field.name} required value={name} onChange={(e) => setName(e.target.value)} />
@@ -70,6 +75,6 @@ export function StaffPage() {
         </button>
         {add.isError && <ErrorNotice />}
       </form>
-    </div>
+    </>
   );
 }
