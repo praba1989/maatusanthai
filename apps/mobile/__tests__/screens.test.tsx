@@ -138,6 +138,42 @@ describe('animal detail', () => {
     expect(onNoContacts).toHaveBeenCalled();
   });
 
+  const LOCKED = { ...DETAIL, card: { ...CARD, village: null }, seller: { ...DETAIL.seller, name: null } };
+
+  test('says why the name and village are hidden, and a visit uses the contact first', async () => {
+    const calls = mockApi({
+      'GET /master-data': { body: MASTER },
+      'GET /listings/7': { body: LOCKED },
+      'POST /sellers/20/unlock': { body: { seller_id: 20, name: 'Selvi', phone: SELLER_PHONE, alternate_phone: null, charged: true, contacts_left: 3 } },
+      'POST /listings/7/enquiries': { body: { id: 1 } },
+    });
+    const tree = await render(<DetailScreen {...props} />);
+    expect(allText(tree)).toContain('Perundurai, Erode');
+    expect(allText(tree)).toContain('The seller’s name and village are shown together with the number.');
+    await press(tree, 'Ask to visit');
+    expect(allText(tree)).toContain('It uses 1 contact');
+    await press(tree, 'Yes');
+    const posts = calls.filter((c) => c.method === 'POST').map((c) => c.path);
+    expect(posts).toEqual(['/sellers/20/unlock', '/listings/7/enquiries']);
+  });
+
+  test('a visit request with no contacts left opens the plans page and sends nothing', async () => {
+    const calls = mockApi({ 'GET /master-data': { body: MASTER }, 'GET /listings/7': { body: { ...LOCKED, contacts_left: 0 } } });
+    const onNoContacts = jest.fn();
+    const tree = await render(<DetailScreen {...props} onNoContacts={onNoContacts} />);
+    await press(tree, 'Ask to visit');
+    expect(onNoContacts).toHaveBeenCalled();
+    expect(calls.some((c) => c.method === 'POST')).toBe(false);
+  });
+
+  test('a visit request is free while payments are off', async () => {
+    const calls = mockApi({ 'GET /master-data': { body: MASTER }, 'GET /listings/7': { body: { ...LOCKED, contacts_left: null, contact_cost: 0 } }, 'POST /listings/7/enquiries': { body: { id: 1 } } });
+    const tree = await render(<DetailScreen {...props} />);
+    await press(tree, 'Ask to visit');
+    await press(tree, 'Yes');
+    expect(calls.filter((c) => c.method === 'POST').map((c) => c.path)).toEqual(['/listings/7/enquiries']);
+  });
+
   test('says when the animal is gone', async () => {
     mockApi({ 'GET /master-data': { body: MASTER }, 'GET /listings/7': { status: 404, body: { code: 'not_found', message: '', details: null } } });
     const tree = await render(<DetailScreen {...props} />);
@@ -270,7 +306,7 @@ describe('the animal list', () => {
   const page = (...ids: number[]) => ({ body: { items: ids.map((id) => ({ ...CARD, id })), next_cursor: null } });
 
   function List() {
-    return <BuyHomeScreen filters={NO_FILTERS} setFilters={jest.fn()} onFilters={jest.fn()} onOpen={jest.fn()} onFavourites={jest.fn()} />;
+    return <BuyHomeScreen filters={NO_FILTERS} setFilters={jest.fn()} onFilters={jest.fn()} onOpen={jest.fn()} onPost={jest.fn()} />;
   }
   const backToTheApp = () =>
     act(async () => {
@@ -305,7 +341,7 @@ describe('the animal list', () => {
     const tree = await render(<List />);
     const before = calls.filter((c) => c.path === '/listings').length;
     await press(tree, 'Save Kangayam');
-    expect(allText(tree)).toContain('♥');
+    expect(tree.root.findAll((n) => n.props.accessibilityLabel === 'Saved Kangayam').length).toBeGreaterThan(0);
     expect(calls.filter((c) => c.path === '/listings')).toHaveLength(before);
   });
 });

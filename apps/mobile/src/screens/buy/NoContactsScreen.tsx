@@ -27,6 +27,6 @@ export function NoContactsScreen({ onBack, onPlans }: { onBack: () => void; onPl
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[3] },
 });

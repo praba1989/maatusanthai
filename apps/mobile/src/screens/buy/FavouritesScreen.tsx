@@ -32,5 +32,5 @@ export function FavouritesScreen({ onOpen, onBack }: { onOpen: (id: number) => v
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
 });

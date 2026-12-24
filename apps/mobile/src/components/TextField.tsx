@@ -43,7 +43,7 @@ export function TextField({ label, value, onChangeText, hint, error, keyboardTyp
 
 const styles = StyleSheet.create({
   wrap: { gap: theme.space[1] },
-  input: { minHeight: theme.touchTarget, borderWidth: 1, borderColor: theme.color.borderInput, borderRadius: theme.radius.field, paddingHorizontal: theme.space[3], backgroundColor: theme.color.surface },
+  input: { minHeight: theme.touchTarget, borderWidth: 1, borderColor: theme.color.borderInput, borderRadius: theme.radius.tile, paddingHorizontal: theme.space[3], backgroundColor: theme.color.surface },
   // iOS draws single-line text too low when a line height is set.
   singleLine: Platform.OS === 'ios' ? { lineHeight: undefined } : {},
   multiline: { minHeight: 96, textAlignVertical: 'top', paddingTop: theme.space[2] },

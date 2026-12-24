@@ -1,12 +1,14 @@
-import { createNavigationContainerRef, NavigationContainer } from '@react-navigation/native';
+import { createNavigationContainerRef, NavigationContainer, StackActions } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import React, { useCallback, useEffect } from 'react';
+import React, { useCallback, useEffect, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './auth';
+import { BottomNav, type Tab } from './components/BottomNav';
 import { Loading } from './components/ScreenState';
-import { DraftsProvider } from './drafts/DraftsProvider';
+import { DraftsProvider, useDrafts } from './drafts/DraftsProvider';
 import { I18nProvider, useI18n } from './i18n';
 import { watchAppState } from './lib/refresh';
 import type { Destination } from './lib/routing';
@@ -49,20 +51,51 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 const navigation = createNavigationContainerRef<RootStackParamList>();
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 30_000 } } });
 
-function HomeRoute({ navigation: nav }: Props<'Home'>) {
+/** Starts a new post. Afterwards the seller sees it under "My animals". */
+function usePost() {
+  const { create } = useDrafts();
+  const { setMode } = useViewMode();
+  return () => {
+    setMode('sell');
+    navigation.navigate('AddAnimal', { localId: create().localId });
+  };
+}
+
+/** A main page with the menu below it. Home always stays underneath, so its list keeps its place. */
+function WithNav({ tab, children }: { tab: Tab; children: ReactNode }) {
+  const { mode } = useViewMode();
+  const post = usePost();
+  function open(next: Tab) {
+    if (next === tab) return;
+    if (next === 'home') return navigation.dispatch(StackActions.popToTop());
+    const go = (name: string, params?: object) => navigation.dispatch(tab === 'home' ? StackActions.push(name, params) : StackActions.replace(name, params));
+    if (next === 'enquiries') go('Enquiries', { role: mode === 'sell' ? 'seller' : 'buyer' });
+    else go(next === 'saved' ? 'Favourites' : 'Profile');
+  }
   return (
-    <HomeScreen
-      actions={{
-        openListing: (listingId) => nav.navigate('Detail', { listingId }),
-        openFilters: () => nav.navigate('Filters'),
-        openFavourites: () => nav.navigate('Favourites'),
-        openDraft: (localId) => nav.navigate('AddAnimal', { localId }),
-        openPlans: () => nav.navigate('Plans'),
-        openEnquiries: (role) => nav.navigate('Enquiries', { role }),
-        openNotifications: () => nav.navigate('Notifications'),
-        openProfile: () => nav.navigate('Profile'),
-      }}
-    />
+    <View style={styles.page}>
+      <View style={styles.page}>{children}</View>
+      <BottomNav current={tab} onTab={open} onPost={post} />
+    </View>
+  );
+}
+
+function HomeRoute({ navigation: nav }: Props<'Home'>) {
+  const postAnimal = usePost();
+  return (
+    <WithNav tab="home">
+      <HomeScreen
+        actions={{
+          openListing: (listingId) => nav.navigate('Detail', { listingId }),
+          openFilters: () => nav.navigate('Filters'),
+          openDraft: (localId) => nav.navigate('AddAnimal', { localId }),
+          openPlans: () => nav.navigate('Plans'),
+          openEnquiries: (role) => nav.navigate('Enquiries', { role }),
+          openNotifications: () => nav.navigate('Notifications'),
+          postAnimal,
+        }}
+      />
+    </WithNav>
   );
 }
 
@@ -89,7 +122,7 @@ function SignedIn() {
       if (!navigation.isReady()) return;
       if (to.screen === 'detail') navigation.navigate('Detail', { listingId: to.listingId });
       else if (to.screen === 'enquiries') navigation.navigate('Enquiries', { role: to.view === 'sell' ? 'seller' : 'buyer' });
-      else navigation.navigate('Home');
+      else navigation.dispatch(StackActions.popToTop());
     },
     [setMode],
   );
@@ -105,36 +138,39 @@ function SignedIn() {
             <DetailScreen listingId={route.params.listingId} onBack={nav.goBack} onNoContacts={() => nav.navigate('NoContacts')} onOpenEnquiries={() => nav.navigate('Enquiries', { role: 'buyer' })} />
           )}
         </Stack.Screen>
-        <Stack.Screen name="Favourites">{({ navigation: nav }) => <FavouritesScreen onBack={nav.goBack} onOpen={(listingId) => nav.navigate('Detail', { listingId })} />}</Stack.Screen>
+        <Stack.Screen name="Favourites">{({ navigation: nav }) => <WithNav tab="saved"><FavouritesScreen onBack={nav.goBack} onOpen={(listingId) => nav.navigate('Detail', { listingId })} /></WithNav>}</Stack.Screen>
         <Stack.Screen name="NoContacts">{({ navigation: nav }) => <NoContactsScreen onBack={nav.goBack} onPlans={() => nav.navigate('Plans')} />}</Stack.Screen>
         <Stack.Screen name="AddAnimal">
-          {({ navigation: nav, route }) => <AddAnimalScreen localId={route.params.localId} onBack={nav.goBack} onDone={() => nav.navigate('Home')} onProfile={() => nav.navigate('Profile')} />}
+          {({ navigation: nav, route }) => <AddAnimalScreen localId={route.params.localId} onBack={nav.goBack} onDone={() => nav.popToTop()} onProfile={() => nav.navigate('Profile')} />}
         </Stack.Screen>
         <Stack.Screen name="Enquiries">
-          {({ navigation: nav, route }) => <EnquiriesScreen initialRole={route.params.role} onBack={nav.goBack} onOpenListing={(listingId) => nav.navigate('Detail', { listingId })} />}
+          {({ navigation: nav, route }) => <WithNav tab="enquiries"><EnquiriesScreen initialRole={route.params.role} onBack={nav.goBack} onOpenListing={(listingId) => nav.navigate('Detail', { listingId })} /></WithNav>}
         </Stack.Screen>
         <Stack.Screen name="Notifications">{({ navigation: nav }) => <NotificationsScreen onBack={nav.goBack} onGo={go} onSettings={() => nav.navigate('NotificationSettings')} />}</Stack.Screen>
         <Stack.Screen name="NotificationSettings">{({ navigation: nav }) => <NotificationSettingsScreen onBack={nav.goBack} />}</Stack.Screen>
         <Stack.Screen name="Plans">{({ navigation: nav }) => <PlansScreen onBack={nav.goBack} />}</Stack.Screen>
         <Stack.Screen name="Profile">
           {({ navigation: nav }) => (
-            <ProfileScreen
-              onBack={nav.goBack}
-              onPlans={() => nav.navigate('Plans')}
-              links={[
-                {
-                  label: app.sell.myListings,
-                  onPress: () => {
-                    setMode('sell');
-                    nav.navigate('Home');
+            <WithNav tab="me">
+              <ProfileScreen
+                onBack={nav.goBack}
+                onPlans={() => nav.navigate('Plans')}
+                links={[
+                  {
+                    label: app.sell.myListings,
+                    icon: 'list',
+                    onPress: () => {
+                      setMode('sell');
+                      nav.popToTop();
+                    },
                   },
-                },
-                { label: app.buy.favourites, onPress: () => nav.navigate('Favourites') },
-                { label: app.enquiries.title, onPress: () => nav.navigate('Enquiries', { role: mode === 'sell' ? 'seller' : 'buyer' }) },
-                { label: app.notifications.title, onPress: () => nav.navigate('Notifications') },
-                { label: app.notifications.settings, onPress: () => nav.navigate('NotificationSettings') },
-              ]}
-            />
+                  { label: app.buy.favourites, icon: 'heart', onPress: () => nav.navigate('Favourites') },
+                  { label: app.enquiries.title, icon: 'chat', onPress: () => nav.navigate('Enquiries', { role: mode === 'sell' ? 'seller' : 'buyer' }) },
+                  { label: app.notifications.title, icon: 'bell', onPress: () => nav.navigate('Notifications') },
+                  { label: app.notifications.settings, icon: 'settings', onPress: () => nav.navigate('NotificationSettings') },
+                ]}
+              />
+            </WithNav>
           )}
         </Stack.Screen>
         <Stack.Screen name="Preview">{({ navigation: nav }) => <PreviewScreen onBack={nav.goBack} />}</Stack.Screen>
@@ -175,3 +211,5 @@ export default function App() {
     </SafeAreaProvider>
   );
 }
+
+const styles = StyleSheet.create({ page: { flex: 1 } });

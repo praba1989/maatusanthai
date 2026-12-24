@@ -45,8 +45,8 @@ export function MediaList({ media, onRemove, onRetry }: { media: DraftMedia[]; o
 
 const styles = StyleSheet.create({
   list: { gap: theme.space[2] },
-  item: { flexDirection: 'row', alignItems: 'center', gap: theme.space[2], backgroundColor: theme.color.surface, borderRadius: theme.radius.field, padding: theme.space[2], borderWidth: 1, borderColor: theme.color.border },
-  thumb: { width: 72, height: 54, borderRadius: theme.radius.field, backgroundColor: theme.color.primaryTint },
+  item: { flexDirection: 'row', alignItems: 'center', gap: theme.space[2], backgroundColor: theme.color.surface, borderRadius: theme.radius.tile, padding: theme.space[2] },
+  thumb: { width: 72, height: 54, borderRadius: theme.radius.tile, backgroundColor: theme.color.primaryTint },
   fileThumb: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: theme.space[1] },
   track: { height: 6, borderRadius: 3, backgroundColor: theme.color.border, overflow: 'hidden' },

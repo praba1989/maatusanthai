@@ -25,5 +25,5 @@ const styles = StyleSheet.create({
   muted: { color: theme.color.textMuted },
   track: { flexDirection: 'row', gap: theme.space[1] },
   segment: { flex: 1, height: 6, borderRadius: 3, backgroundColor: theme.color.border },
-  done: { backgroundColor: theme.color.primary },
+  done: { backgroundColor: theme.color.accent },
 });

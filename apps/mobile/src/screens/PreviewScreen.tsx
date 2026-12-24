@@ -55,7 +55,7 @@ export function PreviewScreen({ onBack }: { onBack: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
   body: { padding: theme.space[4], gap: theme.space[3] },
   wrap: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[2] },
 });

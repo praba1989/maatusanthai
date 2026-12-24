@@ -13,7 +13,7 @@ export function text(name: TypeName, weight: 'regular' | 'semibold' = 'regular')
     fontSize,
     lineHeight,
     color: theme.color.text,
-    fontVariant: ['lining-nums'],
+    fontVariant: ['lining-nums', 'tabular-nums'], // in Mukta Malar only the tabular digits are full height
   };
 }
 

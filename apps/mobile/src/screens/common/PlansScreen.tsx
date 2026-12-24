@@ -67,7 +67,7 @@ export function PlansScreen({ onBack }: { onBack: () => void }) {
       <ScreenHeader title={app.plans.title} onBack={onBack} />
       <OfflineBanner />
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={text('heading', 'semibold')}>{fill(app.plans.balance, { posts: data.posts_left, contacts: data.contacts_left })}</Text>
+        <Text style={[text('heading', 'semibold'), styles.balance]}>{fill(app.plans.balance, { posts: data.posts_left, contacts: data.contacts_left })}</Text>
         {!data.payments_on ? (
           <Text style={text('body')}>{app.plans.freeNow}</Text>
         ) : (
@@ -80,7 +80,7 @@ export function PlansScreen({ onBack }: { onBack: () => void }) {
                   <View key={product.id} style={[styles.card, product.popular && styles.popular]}>
                     {product.popular && <Text style={[text('label', 'semibold'), styles.badge]}>{app.plans.popular}</Text>}
                     <Text style={text('body', 'semibold')}>{language === 'ta' ? product.name_ta : product.name_en}</Text>
-                    <Text style={text('body')}>{fill(group.unit, { count: product.quantity })}</Text>
+                    <Text style={[text('title', 'semibold'), styles.green]}>{fill(group.unit, { count: product.quantity })}</Text>
                     <Button label={fill(app.plans.buy, { price: formatRupees(product.price_paise).replace('₹', '') })} onPress={() => void buy(product)} loading={busy === product.id} disabled={busy !== null} />
                   </View>
                 ))}
@@ -94,10 +94,12 @@ export function PlansScreen({ onBack }: { onBack: () => void }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[4] },
+  balance: { color: theme.color.onPrimary, backgroundColor: theme.color.primary, borderRadius: theme.radius.panel, overflow: 'hidden', padding: theme.space[3] },
+  green: { color: theme.color.primary },
   group: { gap: theme.space[2] },
-  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, padding: theme.space[3], gap: theme.space[2], borderWidth: 1, borderColor: theme.color.border },
+  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.panel, padding: theme.space[3], gap: theme.space[2] },
   popular: { borderColor: theme.color.accent, borderWidth: 2 },
   badge: { color: theme.color.onAccent, backgroundColor: theme.color.accent, alignSelf: 'flex-start', paddingHorizontal: theme.space[2], borderRadius: theme.radius.chip },
 });

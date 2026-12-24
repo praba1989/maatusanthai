@@ -1,7 +1,7 @@
 import { formatRupees, theme } from '@maatusanthai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import React, { useState } from 'react';
-import { FlatList, Image, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import React, { useState, type ReactNode } from 'react';
+import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { AnimalIcon } from '../../components/AnimalIcon';
 import { Button } from '../../components/Button';
@@ -21,12 +21,14 @@ type Listing = Schemas['OwnListingOut'];
 type Row = { kind: 'local'; draft: Draft } | { kind: 'server'; listing: Listing };
 
 interface Props {
+  /** Title and switch of the main screen; it slides away with the list. */
+  top?: ReactNode;
   onOpenDraft: (localId: string) => void;
   onOpenPlans: () => void;
   onOpenEnquiries: () => void;
 }
 
-export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: Props) {
+export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquiries }: Props) {
   const { app, t } = useI18n();
   const master = useMasterData();
   const client = useQueryClient();
@@ -36,6 +38,9 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
   const [notice, setNotice] = useState<string | null>(null);
   const listings = useQuery({ queryKey: ['my-listings'], queryFn: () => unwrap(api.GET('/me/listings', { params: { query: {} } })), refetchInterval: REFRESH_MS });
   const plans = useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/products', { params: { query: {} } })) });
+
+  // The same page as the Enquiries screen, so opening it is quick.
+  const enquiries = useQuery({ queryKey: ['enquiries', 'seller'], queryFn: () => unwrap(api.GET('/me/enquiries', { params: { query: { role: 'seller' } } })), refetchInterval: REFRESH_MS });
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['my-listings'] });
@@ -127,21 +132,23 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
           <Text style={[text('body'), styles.reason]}>{fill(app.sell.reason, { reason: master.reasonText(listing.edit.rejection_reason) })}</Text>
         )}
         <View style={styles.actions}>
-          {listing.status === 'draft' && <Button label={listing.rejection_reason ? app.sell.fixAndResubmit : app.continue} onPress={() => openEditor(listing)} />}
           {listing.status === 'draft' && (
-            <Button label={app.sell.removeDraft} variant="danger" onPress={() => askRemove(listing.id, drafts.find((d) => d.serverId === listing.id)?.localId)} />
-          )}
-          {canActivate && (
             <>
-              <Button label={app.sell.activate} onPress={() => setConfirm({ message: paymentsOn ? app.sell.activatePaidConfirm : app.sell.activateConfirm, action: () => act.mutate({ id: listing.id, action: 'activate' }) })} loading={act.isPending} />
-              {paymentsOn && <Text style={[text('label'), styles.center]}>{fill(app.sell.activateCost, { left: postsLeft })}</Text>}
+              <Button label={app.sell.removeDraft} variant="danger" onPress={() => askRemove(listing.id, drafts.find((d) => d.serverId === listing.id)?.localId)} style={styles.action} />
+              <Button label={listing.rejection_reason ? app.sell.fixAndResubmit : app.continue} variant="strong" onPress={() => openEditor(listing)} style={styles.action} />
             </>
           )}
+          {canActivate && (
+            <View style={styles.wide}>
+              <Button label={app.sell.activate} variant="strong" onPress={() => setConfirm({ message: paymentsOn ? app.sell.activatePaidConfirm : app.sell.activateConfirm, action: () => act.mutate({ id: listing.id, action: 'activate' }) })} loading={act.isPending} />
+              {paymentsOn && <Text style={[text('label'), styles.center]}>{fill(app.sell.activateCost, { left: postsLeft })}</Text>}
+            </View>
+          )}
           {(listing.status === 'live' || listing.status === 'on_hold' || listing.status === 'awaiting_plan') && !pendingEdit && (
-            <Button label={app.sell.edit} variant="secondary" onPress={() => edit(listing)} />
+            <Button label={app.sell.edit} variant="secondary" onPress={() => edit(listing)} style={styles.action} />
           )}
           {(listing.status === 'live' || listing.status === 'on_hold') && (
-            <Button label={app.sell.markSold} variant="secondary" onPress={() => setConfirm({ message: app.sell.markSoldConfirm, action: () => act.mutate({ id: listing.id, action: 'sold' }) })} />
+            <Button label={app.sell.markSold} variant="strong" style={styles.action} onPress={() => setConfirm({ message: app.sell.markSoldConfirm, action: () => act.mutate({ id: listing.id, action: 'sold' }) })} />
           )}
         </View>
       </View>
@@ -160,11 +167,23 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
             <Text style={[text('label'), styles.muted]}>{app.sell.draftSaved}</Text>
           </View>
         </View>
-        <Button label={app.continue} onPress={() => onOpenDraft(draft.localId)} />
-        <Button label={app.sell.removeDraft} variant="danger" onPress={() => askRemove(draft.serverId, draft.localId)} />
+        <View style={styles.actions}>
+          <Button label={app.sell.removeDraft} variant="danger" onPress={() => askRemove(draft.serverId, draft.localId)} style={styles.action} />
+          <Button label={app.continue} variant="strong" onPress={() => onOpenDraft(draft.localId)} style={styles.action} />
+        </View>
       </View>
     );
   }
+
+  const live = (listings.data ?? []).filter((l) => l.status === 'live').length;
+  const asked = enquiries.data ? `${enquiries.data.items.length}${enquiries.data.next_cursor ? '+' : ''}` : '–';
+  const stats = (
+    <View style={styles.stats}>
+      <Stat value={listings.data ? String(live) : '–'} label={app.sell.statLive} />
+      <Stat value={!plans.data ? '–' : paymentsOn ? String(postsLeft) : app.sell.statFree} label={app.sell.statLeft} {...(paymentsOn ? { onPress: onOpenPlans } : {})} />
+      <Stat value={asked} label={app.tabs.enquiries} onPress={onOpenEnquiries} />
+    </View>
+  );
 
   return (
     <View style={styles.screen}>
@@ -176,17 +195,24 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
         </View>
       )}
       {listings.isPending && localOnly.length === 0 ? (
-        <Loading />
+        <View style={styles.screen}>
+          <View style={styles.list}>{top}</View>
+          <Loading />
+        </View>
       ) : listings.isError && localOnly.length === 0 ? (
         // Without internet a post can still be started; it is kept on the phone.
         <View style={styles.screen}>
           <View style={styles.list}>
+            {top}
             <Button label={app.sell.addAnimal} onPress={() => onOpenDraft(create().localId)} testID="add-animal" />
           </View>
           <ErrorState error={listings.error} onRetry={() => void listings.refetch()} />
         </View>
       ) : rows.length === 0 ? (
-        <Empty message={app.sell.emptyTitle} action={app.sell.addAnimal} onAction={() => onOpenDraft(create().localId)} />
+        <View style={styles.screen}>
+          <View style={styles.list}>{top}</View>
+          <Empty message={app.sell.emptyTitle} action={app.sell.addAnimal} onAction={() => onOpenDraft(create().localId)} />
+        </View>
       ) : (
         <FlatList
           data={rows}
@@ -196,8 +222,9 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
           refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
           ListHeaderComponent={
             <View style={styles.header}>
+              {top}
+              {stats}
               <Button label={app.sell.addAnimal} onPress={() => onOpenDraft(create().localId)} testID="add-animal" />
-              <Button label={app.sell.enquiries} variant="secondary" onPress={onOpenEnquiries} />
             </View>
           }
         />
@@ -215,18 +242,33 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
   );
 }
 
+function Stat({ value, label, onPress }: { value: string; label: string; onPress?: () => void }) {
+  return (
+    <Pressable accessibilityRole={onPress ? 'button' : 'text'} accessibilityLabel={`${label}: ${value}`} disabled={!onPress} onPress={onPress} style={({ pressed }) => [styles.stat, pressed && styles.pressed]}>
+      <Text style={[text('title', 'semibold'), styles.white]}>{value}</Text>
+      <Text style={[text('label'), styles.white, styles.center]}>{label}</Text>
+    </Pressable>
+  );
+}
+
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
-  list: { ...page, padding: theme.space[3], gap: theme.space[3] },
+  stats: { flexDirection: 'row', gap: theme.space[1] },
+  stat: { flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: theme.color.primary, borderRadius: theme.radius.tile, padding: theme.space[1] },
+  white: { color: theme.color.onPrimary },
+  pressed: { opacity: 0.8 },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
+  list: { ...page, padding: theme.space[3], paddingTop: theme.space[1], gap: theme.space[2] },
   header: { gap: theme.space[2] },
-  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.color.border, padding: theme.space[3], gap: theme.space[2] },
+  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.panel, padding: theme.space[2], gap: theme.space[2] },
   row: { flexDirection: 'row', gap: theme.space[3] },
-  thumb: { width: 96, height: 72, borderRadius: theme.radius.field, backgroundColor: theme.color.primaryTint },
+  thumb: { width: 100, height: 92, borderRadius: theme.radius.tile, backgroundColor: theme.color.primaryTint },
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: theme.space[1] },
   muted: { color: theme.color.textMuted },
   reason: { color: theme.color.danger },
-  actions: { gap: theme.space[2] },
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[1] },
+  action: { flexGrow: 1, flexBasis: '45%' },
+  wide: { width: '100%' },
   center: { textAlign: 'center' },
   notice: { backgroundColor: theme.color.dangerTint, padding: theme.space[3], gap: theme.space[2] },
 });

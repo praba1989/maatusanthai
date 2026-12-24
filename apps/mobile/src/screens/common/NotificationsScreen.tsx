@@ -4,6 +4,7 @@ import React from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../../components/Button';
+import { RoundButton } from '../../components/RoundButton';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
 import { useI18n } from '../../i18n';
@@ -34,12 +35,13 @@ export function NotificationsScreen({ onBack, onGo, onSettings }: { onBack: () =
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={app.notifications.title} onBack={onBack} />
+      <ScreenHeader title={app.notifications.title} onBack={onBack} right={<RoundButton icon="settings" label={app.notifications.settings} onPress={onSettings} />} />
       <OfflineBanner />
-      <View style={styles.bar}>
-        <Button label={app.notifications.settings} variant="secondary" onPress={onSettings} style={styles.flex} />
-        {unread.length > 0 && <Button label={app.notifications.markAllRead} variant="secondary" onPress={() => markRead.mutate(unread)} style={styles.flex} />}
-      </View>
+      {unread.length > 0 && (
+        <View style={styles.bar}>
+          <Button label={app.notifications.markAllRead} variant="secondary" onPress={() => markRead.mutate(unread)} style={styles.flex} />
+        </View>
+      )}
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
@@ -66,11 +68,11 @@ export function NotificationsScreen({ onBack, onGo, onSettings }: { onBack: () =
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
   bar: { ...page, flexDirection: 'row', gap: theme.space[2], padding: theme.space[3] },
   flex: { flex: 1 },
   list: { ...page, padding: theme.space[3], gap: theme.space[2] },
-  card: { minHeight: theme.touchTarget, backgroundColor: theme.color.surface, borderRadius: theme.radius.card, padding: theme.space[3], gap: theme.space[1], borderWidth: 1, borderColor: theme.color.border },
-  unread: { borderLeftWidth: 4, borderLeftColor: theme.color.primary },
+  card: { minHeight: theme.touchTarget, backgroundColor: theme.color.surface, borderRadius: theme.radius.panel, padding: theme.space[3], gap: theme.space[1] },
+  unread: { borderLeftWidth: 6, borderLeftColor: theme.color.accent },
   muted: { color: theme.color.textMuted },
 });

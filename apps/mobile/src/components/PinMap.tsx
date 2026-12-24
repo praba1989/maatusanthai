@@ -71,7 +71,7 @@ export function PinMap({ value, onChange }: { value: { latitude: number; longitu
 
 const styles = StyleSheet.create({
   wrap: { gap: theme.space[2] },
-  mapBox: { height: 280, borderRadius: theme.radius.card, overflow: 'hidden', borderWidth: 1, borderColor: theme.color.border },
+  mapBox: { height: 280, borderRadius: theme.radius.panel, overflow: 'hidden', borderWidth: 1, borderColor: theme.color.border },
   pinBox: { ...StyleSheet.absoluteFill, alignItems: 'center', justifyContent: 'center' },
   pin: { width: 24, height: 24, borderRadius: 12, backgroundColor: theme.color.danger, borderWidth: 3, borderColor: theme.color.surface, marginTop: -28 },
   pinStem: { width: 3, height: 12, backgroundColor: theme.color.danger },

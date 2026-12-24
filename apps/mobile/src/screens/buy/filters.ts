@@ -1,4 +1,4 @@
-export type PlaceLevel = 'village' | 'taluk' | 'district';
+export type PlaceLevel = 'taluk' | 'district';
 
 export interface Filters {
   animalTypeId: number | null;
@@ -20,8 +20,9 @@ export function searchQuery(filters: Filters, cursor?: string): Record<string, s
     query.longitude = Number(filters.distance.longitude.toFixed(2));
     query.radius_km = filters.distance.radiusKm;
   } else if (filters.place) {
+    // Never by village: that would tell which village an animal is in before the buyer has the contact.
     const key = `${filters.place.level}_id`;
-    query[key] = filters.place.level === 'village' ? filters.place.villageId : filters.place.level === 'taluk' ? filters.place.talukId : filters.place.districtId;
+    query[key] = filters.place.level === 'taluk' ? filters.place.talukId : filters.place.districtId;
   }
   if (cursor) query.cursor = cursor;
   return query;

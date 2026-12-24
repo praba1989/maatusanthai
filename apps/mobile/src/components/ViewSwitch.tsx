@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import { text } from '../styles';
 import { useViewMode } from '../viewMode';
 
-/** வாங்க / Buy and விற்க / Sell, in words as well as colour. */
+/** வாங்க / Buy (green) and விற்க / Sell (turmeric), in words as well as colour. */
 export function ViewSwitch() {
   const { mode, setMode } = useViewMode();
   const { t } = useI18n();
@@ -24,9 +24,9 @@ export function ViewSwitch() {
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             onPress={() => setMode(option.key)}
-            style={[styles.option, selected && styles.selected]}
+            style={[styles.option, selected && styles[option.key]]}
           >
-            <Text style={[text('label', 'semibold'), selected ? styles.selectedText : styles.text]}>{option.label}</Text>
+            <Text style={[text('label', 'semibold'), selected && option.key === 'buy' && styles.onBuy]}>{option.label}</Text>
           </Pressable>
         );
       })}
@@ -35,9 +35,9 @@ export function ViewSwitch() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { width: '100%', maxWidth: 480, flexDirection: 'row', backgroundColor: theme.color.surface, borderRadius: theme.radius.chip, padding: 2 },
-  option: { minHeight: theme.touchTarget, paddingHorizontal: theme.space[3], borderRadius: theme.radius.chip, flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
-  selected: { backgroundColor: theme.color.text },
-  text: { color: theme.color.text },
-  selectedText: { color: theme.color.surface },
+  wrap: { width: '100%', maxWidth: 480, flexDirection: 'row', backgroundColor: theme.color.surface, borderRadius: theme.radius.chip, padding: theme.space[0] },
+  option: { minHeight: theme.touchTarget, paddingHorizontal: theme.space[2], borderRadius: theme.radius.chip, flex: 1, alignItems: 'center', justifyContent: 'center' },
+  buy: { backgroundColor: theme.color.primary },
+  sell: { backgroundColor: theme.color.accent },
+  onBuy: { color: theme.color.onPrimary },
 });

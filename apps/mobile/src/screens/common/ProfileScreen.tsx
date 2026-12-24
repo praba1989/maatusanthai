@@ -4,9 +4,11 @@ import React, { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '../../auth';
+import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ChipGroup } from '../../components/ChipGroup';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { Icon, type IconName } from '../../components/Icon';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { OfflineBanner } from '../../components/ScreenState';
 import { TextField } from '../../components/TextField';
@@ -18,6 +20,7 @@ import { page, text } from '../../styles';
 
 export interface ProfileLink {
   label: string;
+  icon: IconName;
   onPress: () => void;
 }
 
@@ -91,19 +94,27 @@ export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { 
         {!setup && user && (
           <>
             <View style={styles.card}>
-              <Text style={text('heading', 'semibold')}>{user.name}</Text>
-              <Text style={[text('label'), styles.muted]}>{fill(app.profile.loginNumber, { last4: user.phone_last4 })}</Text>
-              <Text style={[text('label'), styles.muted]}>{[user.account_type === 'trader' ? app.profile.trader : app.profile.farmer, currentPlace].filter(Boolean).join(' · ')}</Text>
+              <View style={styles.person}>
+                <Avatar name={user.name} accent />
+                <View style={styles.flex}>
+                  <Text style={[text('heading', 'semibold'), styles.white]}>{user.name}</Text>
+                  <Text style={[text('label'), styles.white]}>{fill(app.profile.loginNumber, { last4: user.phone_last4 })}</Text>
+                  <Text style={[text('label'), styles.white]}>{[user.account_type === 'trader' ? app.profile.trader : app.profile.farmer, currentPlace].filter(Boolean).join(' · ')}</Text>
+                </View>
+              </View>
               {credits.data && (
-                <Text style={text('body', 'semibold')}>
+                <Text style={[text('body', 'semibold'), styles.white]}>
                   {credits.data.payments_on ? fill(app.profile.credits, { posts: credits.data.posts_left, contacts: credits.data.contacts_left }) : app.profile.unlimited}
                 </Text>
               )}
-              {credits.data?.payments_on && onPlans && <Button label={app.sell.buyPlan} variant="secondary" onPress={onPlans} />}
+              {credits.data?.payments_on && onPlans && <Button label={app.sell.buyPlan} onPress={onPlans} />}
+            </View>
+            <View style={styles.links}>
               {links.map((link) => (
                 <Pressable key={link.label} accessibilityRole="button" onPress={link.onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
-                  <Text style={text('body', 'semibold')}>{link.label}</Text>
-                  <Text style={text('heading')}>›</Text>
+                  <Icon name={link.icon} color={theme.color.primary} />
+                  <Text style={[text('body', 'semibold'), styles.flex]}>{link.label}</Text>
+                  <Icon name="next" size={20} color={theme.color.textMuted} />
                 </Pressable>
               ))}
             </View>
@@ -140,10 +151,13 @@ export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { 
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
-  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.color.border, padding: theme.space[3], gap: theme.space[1] },
-  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: theme.touchTarget, borderTopWidth: 1, borderTopColor: theme.color.border },
-  muted: { color: theme.color.textMuted },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
+  card: { backgroundColor: theme.color.primary, borderRadius: theme.radius.panel, padding: theme.space[3], gap: theme.space[2] },
+  person: { flexDirection: 'row', alignItems: 'center', gap: theme.space[2] },
+  flex: { flex: 1 },
+  white: { color: theme.color.onPrimary },
+  links: { backgroundColor: theme.color.surface, borderRadius: theme.radius.panel, paddingHorizontal: theme.space[3], paddingVertical: theme.space[0] },
+  link: { flexDirection: 'row', alignItems: 'center', gap: theme.space[2], minHeight: 52 },
   pressed: { opacity: 0.8 },
   body: { ...page, padding: theme.space[4], gap: theme.space[3] },
   error: { color: theme.color.danger },

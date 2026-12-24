@@ -78,8 +78,8 @@ export function VillagePicker({ value, current, onChange, label }: { /** The sav
 
 const styles = StyleSheet.create({
   wrap: { gap: theme.space[1] },
-  field: { minHeight: theme.touchTarget, justifyContent: 'center', borderWidth: 1, borderColor: theme.color.borderInput, borderRadius: theme.radius.field, paddingHorizontal: theme.space[3], paddingVertical: theme.space[2], backgroundColor: theme.color.surface },
-  sheet: { flex: 1, backgroundColor: theme.color.background },
+  field: { minHeight: theme.touchTarget, justifyContent: 'center', borderWidth: 1, borderColor: theme.color.borderInput, borderRadius: theme.radius.tile, paddingHorizontal: theme.space[3], paddingVertical: theme.space[2], backgroundColor: theme.color.surface },
+  sheet: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[2] },
   chosen: { color: theme.color.primary },
   muted: { color: theme.color.textMuted },

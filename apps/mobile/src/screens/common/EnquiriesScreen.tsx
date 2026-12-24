@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { FlatList, Linking, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ChipGroup } from '../../components/ChipGroup';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -93,18 +94,23 @@ export function EnquiriesScreen({ initialRole = 'seller', onBack, onOpenListing 
           refreshControl={<RefreshControl {...pull} />}
           renderItem={({ item: e }) => (
             <View style={styles.card}>
-              <Text style={text('body', 'semibold')}>{line(e)}</Text>
-              {e.role === 'seller' ? <Text style={text('label')}>{animal(e)}</Text> : <Text style={text('label')}>{e.other_name}</Text>}
-              {e.other_village && <Text style={[text('label'), styles.muted]}>{e.other_village}</Text>}
-              <Text style={[text('label'), styles.muted]}>{new Date(e.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</Text>
+              <View style={styles.person}>
+                <Avatar name={e.other_name || animal(e)} />
+                <View style={styles.flex}>
+                  <Text style={text('body', 'semibold')}>{line(e)}</Text>
+                  {e.role === 'seller' ? <Text style={text('label')}>{animal(e)}</Text> : e.other_name && <Text style={text('label')}>{e.other_name}</Text>}
+                  {e.other_village && <Text style={[text('label'), styles.muted]}>{e.other_village}</Text>}
+                  <Text style={[text('label'), styles.muted]}>{new Date(e.created_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' })}</Text>
+                </View>
+              </View>
               {e.kind === 'visit' && e.visit_status && <Text style={text('label', 'semibold')}>{statusText[e.visit_status] ?? e.visit_status}</Text>}
               {e.role === 'seller' && e.kind === 'visit' && e.visit_status === 'pending' && (
                 <View style={styles.row}>
                   <Button label={app.enquiries.decline} variant="secondary" onPress={() => setAsking({ id: e.id, accept: false })} disabled={decide.isPending} style={styles.flex} />
-                  <Button label={app.enquiries.accept} onPress={() => setAsking({ id: e.id, accept: true })} disabled={decide.isPending} style={styles.flex} />
+                  <Button label={app.enquiries.accept} variant="strong" onPress={() => setAsking({ id: e.id, accept: true })} disabled={decide.isPending} style={styles.flex} />
                 </View>
               )}
-              {e.role === 'buyer' && e.kind === 'visit' && e.visit_status === 'accepted' && <Button label={app.enquiries.openMap} onPress={() => void openMap(e.id)} />}
+              {e.role === 'buyer' && e.kind === 'visit' && e.visit_status === 'accepted' && <Button label={app.enquiries.openMap} variant="strong" onPress={() => void openMap(e.id)} />}
               {e.role === 'buyer' && <Button label={app.enquiries.openAnimal} variant="secondary" onPress={() => onOpenListing(e.listing_id)} />}
             </View>
           )}
@@ -124,10 +130,11 @@ export function EnquiriesScreen({ initialRole = 'seller', onBack, onOpenListing 
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
   tabs: { ...page, padding: theme.space[3] },
   list: { ...page, padding: theme.space[3], gap: theme.space[3] },
-  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.color.border, padding: theme.space[3], gap: theme.space[1] },
+  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.panel, padding: theme.space[3], gap: theme.space[1] },
+  person: { flexDirection: 'row', gap: theme.space[2] },
   row: { flexDirection: 'row', gap: theme.space[2], marginTop: theme.space[2] },
   flex: { flex: 1 },
   muted: { color: theme.color.textMuted },

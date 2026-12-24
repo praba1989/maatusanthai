@@ -41,9 +41,10 @@ test('the owner of a draft sees it again', async () => {
   expect(await openAs(1)).toBe('mine');
 });
 
-test('one card per row on phones, more on tablets', () => {
-  expect([320, 430, 599].map(columnsFor)).toEqual([1, 1, 1]);
-  expect([744, 834, 1024, 1366].map(columnsFor)).toEqual([2, 2, 3, 3]);
+test('two cards per row on phones, more on tablets, fewer with very large text', () => {
+  expect([320, 360, 430, 599].map((w) => columnsFor(w))).toEqual([1, 2, 2, 2]);
+  expect([744, 834, 1024, 1366].map((w) => columnsFor(w))).toEqual([3, 3, 4, 4]);
+  expect([360, 834].map((w) => columnsFor(w, 1.5))).toEqual([1, 2]);
 });
 
 test('the map opens wide enough for every animal', () => {

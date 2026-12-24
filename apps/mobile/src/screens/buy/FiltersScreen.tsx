@@ -48,7 +48,6 @@ export function FiltersScreen({ value, onApply, onBack }: { value: Filters; onAp
   }
 
   const levels: { value: PlaceLevel; label: string }[] = [
-    { value: 'village', label: app.location.village },
     { value: 'taluk', label: app.location.taluk },
     { value: 'district', label: app.location.district },
   ];
@@ -85,7 +84,7 @@ export function FiltersScreen({ value, onApply, onBack }: { value: Filters; onAp
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[3] },
   muted: { color: theme.color.textMuted },
 });

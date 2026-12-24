@@ -283,7 +283,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
 
 const styles = StyleSheet.create({
   sources: { gap: theme.space[2], paddingLeft: theme.space[3] },
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[3] },
   pair: { flexDirection: 'row', gap: theme.space[2] },
   half: { flex: 1 },

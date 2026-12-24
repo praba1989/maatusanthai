@@ -76,7 +76,7 @@ function Row({ label, value, onChange }: { label: string; value: boolean; onChan
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: theme.color.background },
+  screen: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[3] },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: theme.touchTarget, gap: theme.space[2] },
   flex: { flex: 1 },

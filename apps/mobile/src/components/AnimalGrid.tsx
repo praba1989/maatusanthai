@@ -9,11 +9,11 @@ import { AnimalCard } from './AnimalCard';
 type Card = Schemas['CardOut'];
 type Rest = Omit<FlatListProps<Card>, 'data' | 'renderItem' | 'keyExtractor' | 'numColumns' | 'contentContainerStyle'>;
 
-/** Animal cards: one per row on a phone, two or three on a tablet. */
+/** Animal cards: two in a row on a phone, three or four on a tablet. */
 export function AnimalGrid({ items, onOpen, listRef, ...rest }: Rest & { items: Card[]; onOpen: (id: number) => void; listRef?: Ref<FlatList<Card>> }) {
-  const { width } = useWindowDimensions();
-  const columns = columnsFor(width);
-  const cardWidth = (width - theme.space[3] * (columns + 1)) / columns;
+  const { width, fontScale } = useWindowDimensions();
+  const columns = columnsFor(width, fontScale);
+  const cardWidth = (width - theme.space[3] * 2 - theme.space[2] * (columns - 1)) / columns;
   return (
     <FlatList
       {...rest}
@@ -34,6 +34,6 @@ export function AnimalGrid({ items, onOpen, listRef, ...rest }: Rest & { items: 
 }
 
 const styles = StyleSheet.create({
-  list: { padding: theme.space[3], paddingBottom: theme.space[5] * 3, gap: theme.space[3] }, // room for the map button
-  row: { gap: theme.space[3] },
+  list: { padding: theme.space[3], paddingTop: theme.space[1], paddingBottom: theme.space[4], gap: theme.space[2] },
+  row: { gap: theme.space[2] },
 });
