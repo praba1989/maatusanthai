@@ -1,11 +1,12 @@
 import { formatRupees, theme } from '@maatusanthai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
-import { Dimensions, FlatList, Image, Linking, ScrollView, Share, StyleSheet, Text, View } from 'react-native';
+import { FlatList, Image, Keyboard, Linking, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { ageText } from '../../components/AnimalCard';
 import { Button } from '../../components/Button';
 import { ChipGroup } from '../../components/ChipGroup';
+import { MessageBar } from '../../components/MessageBar';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { PriceTag } from '../../components/PriceTag';
 import { ScreenHeader } from '../../components/ScreenHeader';
@@ -13,8 +14,10 @@ import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/Scre
 import { TextField } from '../../components/TextField';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
+import { useFavourite } from '../../lib/favourite';
+import { PAGE_WIDTH } from '../../lib/layout';
 import { useMasterData } from '../../lib/masterData';
-import { text } from '../../styles';
+import { page, text } from '../../styles';
 
 type Contact = Schemas['ContactOut'];
 type ReportReason = Schemas['ReportIn']['reason'];
@@ -35,10 +38,12 @@ interface Props {
 
 export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries }: Props) {
   const { app, t } = useI18n();
+  const photoWidth = Math.min(useWindowDimensions().width, PAGE_WIDTH) - theme.space[4] * 2;
   const master = useMasterData();
   const client = useQueryClient();
   const [contact, setContact] = useState<Contact | null>(null);
   const [confirmVisit, setConfirmVisit] = useState(false);
+  const [confirmNumber, setConfirmNumber] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [note, setNote] = useState('');
@@ -63,16 +68,7 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
     onError: (failure) => setMessage(errorText(failure)),
   });
 
-  const favourite = useMutation({
-    mutationFn: (on: boolean) =>
-      on
-        ? unwrap(api.POST('/listings/{listing_id}/favourite', { params: { path: { listing_id: listingId } } }))
-        : unwrap(api.DELETE('/listings/{listing_id}/favourite', { params: { path: { listing_id: listingId } } })),
-    onSettled: () => {
-      refresh();
-      void client.invalidateQueries({ queryKey: ['favourites'] });
-    },
-  });
+  const favourite = useFavourite(listingId);
 
   const report = useMutation({
     mutationFn: () => unwrap(api.POST('/listings/{listing_id}/report', { params: { path: { listing_id: listingId } }, body: { reason: reason ?? 'other', note } })),
@@ -86,7 +82,14 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
     },
   });
 
-  if (detail.isPending) return <Loading />;
+  if (detail.isPending) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title="" onBack={onBack} />
+        <Loading />
+      </View>
+    );
+  }
   if (detail.isError) {
     const gone = detail.error instanceof ApiFailure && detail.error.status === 404;
     return (
@@ -100,15 +103,33 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
   const d = detail.data;
   const card = d.card;
   const title = master.breedName(card.breed_id) ?? master.typeName(card.animal_type_id);
-  const width = Dimensions.get('window').width;
 
+  /** A tablet may have no phone app. The number is on the page, so the buyer can still use it. */
+  async function open(url: string) {
+    setMessage(null);
+    try {
+      await Linking.openURL(url);
+    } catch {
+      setMessage(app.detail.cannotOpen);
+    }
+  }
   function call(phone: string) {
     enquire.mutate('call');
-    void Linking.openURL(`tel:+${dialable(phone)}`);
+    void open(`tel:+${dialable(phone)}`);
   }
   function whatsapp(phone: string) {
     enquire.mutate('whatsapp');
-    void Linking.openURL(`https://wa.me/${dialable(phone)}`);
+    void open(`https://wa.me/${dialable(phone)}`);
+  }
+  /** Asks first only when it costs a contact. */
+  function showNumber() {
+    if (d.seller.unlocked || !d.contacts_left) unlock.mutate(d.seller.id);
+    else setConfirmNumber(true);
+  }
+  function sendReport() {
+    setMessage(null);
+    Keyboard.dismiss(); // it would hide the answer
+    report.mutate();
   }
   function share() {
     void Share.share({ message: fill(app.detail.shareText, { animal: title, village: card.village, price: card.price_paise === null ? '' : formatRupees(card.price_paise).replace('₹', '') }) });
@@ -118,19 +139,20 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
     <View style={styles.screen}>
       <ScreenHeader title={title} onBack={onBack} />
       <OfflineBanner />
-      <ScrollView contentContainerStyle={styles.body}>
+      <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <FlatList
           horizontal
           pagingEnabled
           data={d.photos}
           keyExtractor={(p) => p.large}
-          renderItem={({ item }) => <Image source={{ uri: item.medium }} style={{ width: width - theme.space[4] * 2, height: 240, borderRadius: theme.radius.card }} accessibilityIgnoresInvertColors />}
+          renderItem={({ item }) => <Image source={{ uri: item.large }} style={[styles.photo, { width: photoWidth, height: photoWidth * 0.7 }]} accessibilityIgnoresInvertColors />}
           showsHorizontalScrollIndicator={false}
         />
         {d.video && <Button label="▶ Video" variant="secondary" onPress={() => d.video && void Linking.openURL(d.video.url)} />}
         <PriceTag paise={card.price_paise} />
         <View style={styles.facts}>
           {card.breed_id !== null && <Fact label={app.detail.breed} value={master.breedName(card.breed_id) ?? ''} />}
+          {(card.sex === 'female' || card.sex === 'male') && <Fact label={app.add.sex} value={app.add[card.sex]} />}
           {card.age_months !== null && <Fact label={app.detail.age} value={ageText(app, card.age_months) ?? ''} />}
           {card.milk_litres_per_day && <Fact label={app.detail.milk} value={fill(app.buy.milkShort, { litres: card.milk_litres_per_day })} />}
           <Fact label={app.detail.place} value={`${card.village}, ${card.taluk}, ${card.district}`} />
@@ -149,13 +171,14 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
             {contact ? (
               <>
                 <Text style={text('label', 'semibold')}>{app.detail.contactShown}</Text>
+                {[contact.phone, contact.alternate_phone].map((phone) => phone && <Text key={phone} selectable style={text('heading', 'semibold')}>{readable(phone)}</Text>)}
                 <Button label={app.detail.call} onPress={() => call(contact.phone)} testID="call" />
                 <Button label={app.detail.whatsapp} variant="secondary" onPress={() => whatsapp(contact.phone)} />
                 {contact.alternate_phone && <Button label={app.detail.alternate} variant="secondary" onPress={() => contact.alternate_phone && call(contact.alternate_phone)} />}
               </>
             ) : (
               <>
-                <Button label={app.detail.showNumber} onPress={() => unlock.mutate(d.seller.id)} loading={unlock.isPending} testID="show-number" />
+                <Button label={app.detail.showNumber} onPress={showNumber} loading={unlock.isPending} testID="show-number" />
                 <Text style={[text('label'), styles.center]}>
                   {d.seller.unlocked || d.contacts_left === null ? app.detail.contactFree : fill(app.detail.contactCost, { left: d.contacts_left })}
                 </Text>
@@ -178,15 +201,20 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
             <Text style={text('heading', 'semibold')}>{app.detail.reportTitle}</Text>
             <ChipGroup options={REASONS.map((r) => ({ value: r, label: app.detail.reasons[r] }))} value={reason} onChange={setReason} />
             <TextField label={app.detail.reportNote} value={note} onChangeText={setNote} multiline maxLength={500} />
-            <Button label={app.detail.sendReport} onPress={() => report.mutate()} disabled={reason === null} loading={report.isPending} />
+            <Button label={app.detail.sendReport} onPress={sendReport} disabled={reason === null} loading={report.isPending} />
           </View>
         )}
-        {message && (
-          <Text style={[text('body'), styles.message]} accessibilityRole="alert">
-            {message}
-          </Text>
-        )}
       </ScrollView>
+      <MessageBar message={message} />
+      <ConfirmDialog
+        visible={confirmNumber}
+        message={app.detail.showNumberConfirm}
+        onYes={() => {
+          setConfirmNumber(false);
+          unlock.mutate(d.seller.id);
+        }}
+        onNo={() => setConfirmNumber(false)}
+      />
       <ConfirmDialog
         visible={confirmVisit}
         message={app.detail.visitConfirm}
@@ -200,6 +228,11 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
   );
 }
 
+/** +91 98765 43210 */
+function readable(phone: string): string {
+  return `+${dialable(phone)}`.replace(/^\+91(\d{5})(\d{5})$/, '+91 $1 $2');
+}
+
 function Fact({ label, value }: { label: string; value: string }) {
   return (
     <View style={styles.fact}>
@@ -211,7 +244,8 @@ function Fact({ label, value }: { label: string; value: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  body: { padding: theme.space[4], gap: theme.space[3] },
+  body: { ...page, padding: theme.space[4], gap: theme.space[3] },
+  photo: { borderRadius: theme.radius.card, backgroundColor: theme.color.primaryTint },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[3] },
   fact: { minWidth: '40%', gap: 2 },
   good: { color: theme.color.primary },
@@ -222,5 +256,4 @@ const styles = StyleSheet.create({
   flex: { flex: 1 },
   center: { textAlign: 'center' },
   reportBox: { gap: theme.space[2], backgroundColor: theme.color.surface, padding: theme.space[3], borderRadius: theme.radius.card },
-  message: { color: theme.color.text },
 });

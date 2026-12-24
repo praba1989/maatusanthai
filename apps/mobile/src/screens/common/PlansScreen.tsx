@@ -5,11 +5,12 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getStore } from '../../adapters/billing';
 import { Button } from '../../components/Button';
+import { MessageBar } from '../../components/MessageBar';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
-import { text } from '../../styles';
+import { page, text } from '../../styles';
 
 type Product = Schemas['ProductOut'];
 
@@ -23,27 +24,38 @@ export function PlansScreen({ onBack }: { onBack: () => void }) {
   async function buy(product: Product) {
     setBusy(product.id);
     setMessage(null);
+    let bought = false;
     try {
       const store = getStore();
       if (!(await store.available())) {
-        setMessage(t.common.error);
+        setMessage(app.plans.notAvailable);
         return;
       }
       const order = await unwrap(api.POST('/orders', { body: { product_id: product.id } }));
       const result = await store.buy({ playProductId: order.play_product_id, obfuscatedAccountId: order.obfuscated_account_id, obfuscatedProfileId: order.obfuscated_profile_id });
-      if (result.kind === 'cancelled' || result.kind === 'unavailable') return;
+      if (result.kind === 'cancelled') return setMessage(app.plans.cancelled);
+      if (result.kind === 'unavailable') return setMessage(app.plans.notAvailable);
+      bought = true;
       const verified = await unwrap(api.POST('/orders/{order_id}/verify', { params: { path: { order_id: order.id } }, body: { purchase_token: result.purchaseToken } }));
       setMessage(verified.status === 'paid' ? app.plans.added : verified.status === 'pending' ? app.plans.pending : app.plans.failed);
     } catch (failure) {
-      setMessage(failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : app.plans.failed);
+      // After the store took the money, never say that nothing was charged: Google also tells the server.
+      if (bought) setMessage(app.plans.pending);
+      else setMessage(failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : app.plans.failed);
     } finally {
       setBusy(null);
       void client.invalidateQueries({ queryKey: ['products'] });
     }
   }
 
-  if (plans.isPending) return <Loading />;
-  if (plans.isError) return <ErrorState error={plans.error} onRetry={() => void plans.refetch()} />;
+  if (!plans.data) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={app.plans.title} onBack={onBack} />
+        {plans.isError ? <ErrorState error={plans.error} onRetry={() => void plans.refetch()} /> : <Loading />}
+      </View>
+    );
+  }
   const data = plans.data;
   const groups: { title: string; audience: string; unit: string }[] = [
     { title: app.plans.sellerPlans, audience: 'seller', unit: app.plans.posts },
@@ -75,19 +87,15 @@ export function PlansScreen({ onBack }: { onBack: () => void }) {
             </View>
           ))
         )}
-        {message && (
-          <Text style={text('body')} accessibilityRole="alert">
-            {message}
-          </Text>
-        )}
       </ScrollView>
+      <MessageBar message={message} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  body: { padding: theme.space[4], gap: theme.space[4] },
+  body: { ...page, padding: theme.space[4], gap: theme.space[4] },
   group: { gap: theme.space[2] },
   card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, padding: theme.space[3], gap: theme.space[2], borderWidth: 1, borderColor: theme.color.border },
   popular: { borderColor: theme.color.accent, borderWidth: 2 },

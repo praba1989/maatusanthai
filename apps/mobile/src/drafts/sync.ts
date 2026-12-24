@@ -24,8 +24,11 @@ const NO_FIELDS: Fields = {
 
 type Update = (localId: string, change: (draft: Draft) => Draft) => void;
 
-/** Creates or updates the post on the server, then uploads waiting files. Safe to call again at any time. */
-export async function syncDraft(draft: Draft, update: Update): Promise<void> {
+/**
+ * Creates or updates the post on the server, then uploads waiting files. Safe to call again at any time.
+ * Failed files are sent again only when the seller asks, so the phone does not try forever.
+ */
+export async function syncDraft(draft: Draft, update: Update, retryFailed = false): Promise<void> {
   let serverId = draft.serverId;
   try {
     const changes = changedFields(draft);
@@ -47,7 +50,7 @@ export async function syncDraft(draft: Draft, update: Update): Promise<void> {
     return;
   }
   for (const media of draft.media) {
-    if (media.state === 'waiting' || media.state === 'failed') {
+    if (media.state === 'waiting' || (retryFailed && media.state === 'failed')) {
       await uploadMedia(serverId, media, (change) => update(draft.localId, (d) => ({ ...d, media: d.media.map((m) => (m.localId === media.localId ? { ...m, ...change } : m)) })));
     }
   }

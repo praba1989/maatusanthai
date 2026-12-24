@@ -9,7 +9,7 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { VillagePicker } from '../../components/VillagePicker';
 import { fill, useI18n } from '../../i18n';
 import { askLocation } from '../../lib/location';
-import { text } from '../../styles';
+import { page, text } from '../../styles';
 import { NO_FILTERS, type Filters, type PlaceLevel } from './filters';
 
 const RADII = [10, 25, 50, 100] as const;
@@ -27,6 +27,7 @@ export function FiltersScreen({ value, onApply, onBack }: { value: Filters; onAp
       return;
     }
     setLocating(true);
+    setLocationOff(false);
     const granted = await askLocation('coarse');
     if (!granted) {
       setLocationOff(true);
@@ -35,7 +36,7 @@ export function FiltersScreen({ value, onApply, onBack }: { value: Filters; onAp
     }
     Geolocation.getCurrentPosition(
       (position) => {
-        setFilters({ ...filters, place: null, distance: { radiusKm, latitude: position.coords.latitude, longitude: position.coords.longitude } });
+        setFilters((now) => ({ ...now, place: null, distance: { radiusKm, latitude: position.coords.latitude, longitude: position.coords.longitude } }));
         setLocating(false);
       },
       () => {
@@ -85,6 +86,6 @@ export function FiltersScreen({ value, onApply, onBack }: { value: Filters; onAp
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  body: { padding: theme.space[4], gap: theme.space[3] },
+  body: { ...page, padding: theme.space[4], gap: theme.space[3] },
   muted: { color: theme.color.textMuted },
 });

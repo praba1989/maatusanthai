@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { useI18n } from '../../i18n';
 import { api, unwrap } from '../../lib/api';
-import { text } from '../../styles';
+import { page, text } from '../../styles';
 
 /** Shown when a buyer has used all contacts. Offers plans only when payments are on. */
 export function NoContactsScreen({ onBack, onPlans }: { onBack: () => void; onPlans: () => void }) {
@@ -28,5 +28,5 @@ export function NoContactsScreen({ onBack, onPlans }: { onBack: () => void; onPl
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  body: { padding: theme.space[4], gap: theme.space[3] },
+  body: { ...page, padding: theme.space[4], gap: theme.space[3] },
 });

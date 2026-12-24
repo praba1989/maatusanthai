@@ -1,5 +1,7 @@
 import { theme } from '@maatusanthai/shared';
-import type { TextStyle } from 'react-native';
+import type { TextStyle, ViewStyle } from 'react-native';
+
+import { PAGE_WIDTH } from './lib/layout';
 
 type TypeName = keyof typeof theme.type;
 
@@ -14,6 +16,9 @@ export function text(name: TypeName, weight: 'regular' | 'semibold' = 'regular')
     fontVariant: ['lining-nums'],
   };
 }
+
+/** Keeps a page in the middle on tablets. Phones are narrower, so nothing changes there. */
+export const page: ViewStyle = { width: '100%', maxWidth: PAGE_WIDTH, alignSelf: 'center' };
 
 export const space = theme.space;
 export const color = theme.color;

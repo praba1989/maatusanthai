@@ -3,6 +3,7 @@ import React from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../../components/Button';
+import { useOnline } from '../../components/ScreenState';
 import type { DraftMedia } from '../../drafts/types';
 import { fill, useI18n } from '../../i18n';
 import { keptPath } from '../../lib/files';
@@ -11,11 +12,12 @@ import { text } from '../../styles';
 /** Each file with its upload state: progress, waiting for internet, failed with retry. */
 export function MediaList({ media, onRemove, onRetry }: { media: DraftMedia[]; onRemove: (localId: string) => void; onRetry: () => void }) {
   const { app } = useI18n();
+  const online = useOnline();
   return (
     <View style={styles.list}>
       {media.map((item) => (
         <View key={item.localId} style={styles.item}>
-          {item.kind === 'photo' ? <Image source={{ uri: `file://${keptPath(item.path)}` }} style={styles.thumb} /> : <View style={[styles.thumb, styles.fileThumb]}><Text style={text('label', 'semibold')}>{item.kind === 'video' ? '▶' : 'PDF'}</Text></View>}
+          {item.kind === 'photo' ? <Image source={{ uri: item.path ? `file://${keptPath(item.path)}` : (item.remoteUrl ?? undefined) }} style={styles.thumb} /> : <View style={[styles.thumb, styles.fileThumb]}><Text style={text('label', 'semibold')}>{item.kind === 'video' ? '▶' : 'PDF'}</Text></View>}
           <View style={styles.info}>
             {item.state === 'uploading' && (
               <>
@@ -25,7 +27,7 @@ export function MediaList({ media, onRemove, onRetry }: { media: DraftMedia[]; o
                 </View>
               </>
             )}
-            {item.state === 'waiting' && <Text style={[text('label'), styles.muted]}>{app.add.waitingForInternet}</Text>}
+            {item.state === 'waiting' && <Text style={[text('label'), styles.muted]}>{online ? app.add.processing : app.add.waitingForInternet}</Text>}
             {item.state === 'uploaded' && <Text style={[text('label'), styles.ok]}>✓</Text>}
             {item.state === 'failed' && (
               <>

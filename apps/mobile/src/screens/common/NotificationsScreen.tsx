@@ -8,15 +8,18 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
 import { useI18n } from '../../i18n';
 import { api, unwrap, type Schemas } from '../../lib/api';
+import { usePull } from '../../lib/usePull';
 import { destinationFor, type Destination } from '../../lib/routing';
-import { text } from '../../styles';
+import { REFRESH_MS } from '../../lib/refresh';
+import { page, text } from '../../styles';
 
 type Note = Schemas['NotificationOut'];
 
 export function NotificationsScreen({ onBack, onGo, onSettings }: { onBack: () => void; onGo: (to: Destination) => void; onSettings: () => void }) {
   const { app } = useI18n();
   const client = useQueryClient();
-  const list = useQuery({ queryKey: ['notifications'], queryFn: () => unwrap(api.GET('/me/notifications', { params: { query: {} } })) });
+  const list = useQuery({ queryKey: ['notifications'], queryFn: () => unwrap(api.GET('/me/notifications', { params: { query: {} } })), refetchInterval: REFRESH_MS });
+  const pull = usePull(list.refetch);
   const markRead = useMutation({
     mutationFn: (ids: number[]) => unwrap(api.POST('/me/notifications/read', { body: { ids } })),
     onSettled: () => void client.invalidateQueries({ queryKey: ['notifications'] }),
@@ -48,7 +51,7 @@ export function NotificationsScreen({ onBack, onGo, onSettings }: { onBack: () =
           data={list.data.items}
           keyExtractor={(n) => String(n.id)}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={list.isRefetching} onRefresh={() => void list.refetch()} />}
+          refreshControl={<RefreshControl {...pull} />}
           renderItem={({ item }) => (
             <Pressable accessibilityRole="button" onPress={() => open(item)} style={[styles.card, !item.read && styles.unread]}>
               <Text style={text('body', item.read ? 'regular' : 'semibold')}>{item.title}</Text>
@@ -64,9 +67,9 @@ export function NotificationsScreen({ onBack, onGo, onSettings }: { onBack: () =
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  bar: { flexDirection: 'row', gap: theme.space[2], padding: theme.space[3] },
+  bar: { ...page, flexDirection: 'row', gap: theme.space[2], padding: theme.space[3] },
   flex: { flex: 1 },
-  list: { padding: theme.space[3], gap: theme.space[2] },
+  list: { ...page, padding: theme.space[3], gap: theme.space[2] },
   card: { minHeight: theme.touchTarget, backgroundColor: theme.color.surface, borderRadius: theme.radius.card, padding: theme.space[3], gap: theme.space[1], borderWidth: 1, borderColor: theme.color.border },
   unread: { borderLeftWidth: 4, borderLeftColor: theme.color.primary },
   muted: { color: theme.color.textMuted },

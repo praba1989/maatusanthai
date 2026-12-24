@@ -28,7 +28,7 @@ export function ConfirmDialog({ visible, message, onYes, onNo, danger }: { visib
 const styles = StyleSheet.create({
   backdrop: { flex: 1, justifyContent: 'center', padding: theme.space[4] },
   scrim: { ...StyleSheet.absoluteFill, backgroundColor: theme.color.text, opacity: 0.5 },
-  box: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, padding: theme.space[4], gap: theme.space[4] },
+  box: { width: '100%', maxWidth: 480, alignSelf: 'center', backgroundColor: theme.color.surface, borderRadius: theme.radius.card, padding: theme.space[4], gap: theme.space[4] },
   actions: { flexDirection: 'row', gap: theme.space[2] },
   action: { flex: 1, alignSelf: 'auto' },
 });

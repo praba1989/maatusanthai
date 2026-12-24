@@ -43,7 +43,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         // Offline at start: the token may still be good, so open with the saved details.
         // A 401 from the server logs out through the handler above.
         const saved = await loadJson(ME_KEY, isMe);
-        if (saved) setUserState(saved);
+        // Someone who logged in before goes straight to the main page; the check below runs behind it.
+        if (saved) {
+          setUserState(saved);
+          setReady(true);
+        }
         const ok = await refreshOnce();
         if (ok) {
           try {

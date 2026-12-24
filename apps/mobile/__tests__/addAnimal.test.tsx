@@ -13,7 +13,7 @@ function NewDraft() {
     if (ready && drafts.length === 0) create();
   }, [ready, drafts.length, create]);
   const draft = drafts[0];
-  return draft ? <AddAnimalScreen localId={draft.localId} onBack={jest.fn()} onDone={jest.fn()} /> : null;
+  return draft ? <AddAnimalScreen localId={draft.localId} onBack={jest.fn()} onDone={jest.fn()} onProfile={jest.fn()} /> : null;
 }
 
 test('each step asks for what is missing, and refuses animals under six months', async () => {

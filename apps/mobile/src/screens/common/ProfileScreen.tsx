@@ -1,7 +1,7 @@
-import { languages, theme } from '@maatusanthai/shared';
-import { useQuery } from '@tanstack/react-query';
+import { languages, theme, type Language } from '@maatusanthai/shared';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { useAuth } from '../../auth';
 import { Button } from '../../components/Button';
@@ -13,25 +13,42 @@ import { TextField } from '../../components/TextField';
 import { VillagePicker } from '../../components/VillagePicker';
 import type { DraftPlace } from '../../drafts/types';
 import { fill, useI18n } from '../../i18n';
-import { api, ApiFailure, patch, unwrap, type Schemas } from '../../lib/api';
-import { text } from '../../styles';
+import { api, ApiFailure, NO_ME_CHANGES, patch, unwrap, type Schemas } from '../../lib/api';
+import { page, text } from '../../styles';
 
-const NO_CHANGES: Schemas['MePatchIn'] = { account_type: null, alternate_phone: null, language: null, location: null, name: null };
+export interface ProfileLink {
+  label: string;
+  onPress: () => void;
+}
 
 /** First-time setup (setup = true) and later edits of the user's details. */
-export function ProfileScreen({ setup = false, onBack }: { setup?: boolean; onBack?: () => void }) {
+export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { setup?: boolean; onBack?: () => void; onPlans?: () => void; links?: ProfileLink[] }) {
   const { app, t, language, setLanguage } = useI18n();
   const { user, setUser, signOut } = useAuth();
+  const client = useQueryClient();
   const [name, setName] = useState(user?.name ?? '');
   const [accountType, setAccountType] = useState<'farmer' | 'trader' | null>(user?.account_type === 'trader' ? 'trader' : user?.account_type === 'farmer' ? 'farmer' : null);
   const [place, setPlace] = useState<DraftPlace | null>(null);
   const [alternate, setAlternate] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const credits = useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/products', { params: { query: {} } })), enabled: !setup });
 
   const currentPlace = user?.village ? (language === 'ta' ? user.village.name_ta : user.village.name_en) : null;
+
+  /** The words change at once. The server is told too, because it writes messages and place names in this language. */
+  async function changeLanguage(next: Language) {
+    setLanguage(next);
+    if (setup) return;
+    try {
+      setUser(await unwrap(api.PATCH('/me', { body: patch(NO_ME_CHANGES, { language: next }) })));
+      void client.invalidateQueries();
+    } catch {
+      /* offline: sent with the next save */
+    }
+  }
 
   async function save() {
     setBusy(true);
@@ -42,7 +59,7 @@ export function ProfileScreen({ setup = false, onBack }: { setup?: boolean; onBa
       if (accountType) changes.account_type = accountType;
       if (place) changes.location = { state_id: place.stateId, district_id: place.districtId, taluk_id: place.talukId, village_id: place.villageId };
       if (alternate) changes.alternate_phone = alternate;
-      setUser(await unwrap(api.PATCH('/me', { body: patch(NO_CHANGES, changes) })));
+      setUser(await unwrap(api.PATCH('/me', { body: patch(NO_ME_CHANGES, changes) })));
       setAlternate('');
       onBack?.();
     } catch (failure) {
@@ -71,16 +88,32 @@ export function ProfileScreen({ setup = false, onBack }: { setup?: boolean; onBa
       <ScreenHeader title={app.profile.title} {...(onBack ? { onBack } : {})} />
       <OfflineBanner />
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
-        {!setup && credits.data && (
-          <Text style={text('body', 'semibold')}>
-            {credits.data.payments_on ? fill(app.profile.credits, { posts: credits.data.posts_left, contacts: credits.data.contacts_left }) : app.profile.unlimited}
-          </Text>
+        {!setup && user && (
+          <>
+            <View style={styles.card}>
+              <Text style={text('heading', 'semibold')}>{user.name}</Text>
+              <Text style={[text('label'), styles.muted]}>{fill(app.profile.loginNumber, { last4: user.phone_last4 })}</Text>
+              <Text style={[text('label'), styles.muted]}>{[user.account_type === 'trader' ? app.profile.trader : app.profile.farmer, currentPlace].filter(Boolean).join(' · ')}</Text>
+              {credits.data && (
+                <Text style={text('body', 'semibold')}>
+                  {credits.data.payments_on ? fill(app.profile.credits, { posts: credits.data.posts_left, contacts: credits.data.contacts_left }) : app.profile.unlimited}
+                </Text>
+              )}
+              {credits.data?.payments_on && onPlans && <Button label={app.sell.buyPlan} variant="secondary" onPress={onPlans} />}
+              {links.map((link) => (
+                <Pressable key={link.label} accessibilityRole="button" onPress={link.onPress} style={({ pressed }) => [styles.link, pressed && styles.pressed]}>
+                  <Text style={text('body', 'semibold')}>{link.label}</Text>
+                  <Text style={text('heading')}>›</Text>
+                </Pressable>
+              ))}
+            </View>
+            <Text style={text('heading', 'semibold')}>{app.profile.edit}</Text>
+          </>
         )}
         <TextField label={app.profile.name} value={name} onChangeText={setName} maxLength={80} testID="name" />
         <Text style={text('label', 'semibold')}>{app.profile.accountType}</Text>
         <ChipGroup options={[{ value: 'farmer' as const, label: app.profile.farmer }, { value: 'trader' as const, label: app.profile.trader }]} value={accountType} onChange={setAccountType} />
-        {currentPlace && !place && <Text style={text('body')}>{currentPlace}</Text>}
-        <VillagePicker label={app.profile.village} value={place} onChange={setPlace} />
+        <VillagePicker label={app.profile.village} value={place} current={currentPlace} onChange={setPlace} />
         <TextField
           label={app.profile.alternatePhone}
           hint={user?.alternate_phone_last4 ? `****${user.alternate_phone_last4}` : app.profile.alternateHint}
@@ -90,20 +123,17 @@ export function ProfileScreen({ setup = false, onBack }: { setup?: boolean; onBa
           maxLength={14}
         />
         <Text style={text('label', 'semibold')}>{app.profile.language}</Text>
-        <ChipGroup options={languages.map((l) => ({ value: l, label: t.language[l] }))} value={language} onChange={setLanguage} />
+        <ChipGroup options={languages.map((l) => ({ value: l, label: t.language[l] }))} value={language} onChange={(next) => void changeLanguage(next)} />
         {error && (
           <Text style={[text('body'), styles.error]} accessibilityRole="alert">
             {error}
           </Text>
         )}
         <Button label={setup ? app.continue : app.save} onPress={() => void save()} loading={busy} disabled={!canSave} testID="save-profile" />
-        {!setup && (
-          <>
-            <Button label={app.profile.logout} variant="secondary" onPress={() => void signOut()} />
-            <Button label={app.profile.deleteAccount} variant="danger" onPress={() => setConfirmDelete(true)} />
-          </>
-        )}
+        <Button label={app.profile.logout} variant="secondary" onPress={() => setConfirmLogout(true)} />
+        {!setup && <Button label={app.profile.deleteAccount} variant="danger" onPress={() => setConfirmDelete(true)} />}
       </ScrollView>
+      <ConfirmDialog visible={confirmLogout} message={app.profile.logoutConfirm} onYes={() => void signOut()} onNo={() => setConfirmLogout(false)} />
       <ConfirmDialog visible={confirmDelete} message={app.profile.deleteConfirm} onYes={() => void deleteAccount()} onNo={() => setConfirmDelete(false)} danger />
     </View>
   );
@@ -111,6 +141,10 @@ export function ProfileScreen({ setup = false, onBack }: { setup?: boolean; onBa
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  body: { padding: theme.space[4], gap: theme.space[3] },
+  card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.color.border, padding: theme.space[3], gap: theme.space[1] },
+  link: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: theme.touchTarget, borderTopWidth: 1, borderTopColor: theme.color.border },
+  muted: { color: theme.color.textMuted },
+  pressed: { opacity: 0.8 },
+  body: { ...page, padding: theme.space[4], gap: theme.space[3] },
   error: { color: theme.color.danger },
 });

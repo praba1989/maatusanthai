@@ -7,7 +7,7 @@ import { Button } from '../../components/Button';
 import { HornBand } from '../../components/HornBand';
 import { Logo } from '../../components/Logo';
 import { useI18n } from '../../i18n';
-import { text } from '../../styles';
+import { page, text } from '../../styles';
 
 export function LanguageScreen() {
   const { t, setLanguage } = useI18n();
@@ -27,6 +27,6 @@ export function LanguageScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  body: { flex: 1, justifyContent: 'center', padding: theme.space[4], gap: theme.space[3] },
+  body: { ...page, flex: 1, justifyContent: 'center', padding: theme.space[4], gap: theme.space[3] },
   center: { textAlign: 'center' },
 });

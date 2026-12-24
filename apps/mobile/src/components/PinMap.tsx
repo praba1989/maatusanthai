@@ -11,8 +11,11 @@ import { Button } from './Button';
 
 const TAMIL_NADU: Region = { latitude: 11.1271, longitude: 78.6569, latitudeDelta: 4, longitudeDelta: 4 };
 
+/** Zoomed out further than this (about 10 km on the screen), the pin does not say where the animal is. */
+const CLOSE_ENOUGH = 0.1;
+
 /** The pin stays in the middle; the seller moves the map under it. */
-export function PinMap({ value, onChange }: { value: { latitude: number; longitude: number } | null; onChange: (point: { latitude: number; longitude: number }) => void }) {
+export function PinMap({ value, onChange }: { value: { latitude: number; longitude: number } | null; onChange: (point: { latitude: number; longitude: number } | null) => void }) {
   const { app } = useI18n();
   const map = useRef<MapView>(null);
   const [locating, setLocating] = useState(false);
@@ -21,6 +24,7 @@ export function PinMap({ value, onChange }: { value: { latitude: number; longitu
 
   async function locateMe() {
     setLocating(true);
+    setLocationOff(false);
     if (!(await askLocation('fine'))) {
       setLocationOff(true);
       setLocating(false);
@@ -49,7 +53,7 @@ export function PinMap({ value, onChange }: { value: { latitude: number; longitu
           ref={map}
           style={StyleSheet.absoluteFill}
           initialRegion={initial}
-          onRegionChangeComplete={(region) => onChange({ latitude: region.latitude, longitude: region.longitude })}
+          onRegionChangeComplete={(region) => onChange(region.latitudeDelta <= CLOSE_ENOUGH ? { latitude: region.latitude, longitude: region.longitude } : null)}
           toolbarEnabled={false}
         />
         <View pointerEvents="none" style={styles.pinBox}>
@@ -57,6 +61,7 @@ export function PinMap({ value, onChange }: { value: { latitude: number; longitu
           <View style={styles.pinStem} />
         </View>
       </View>
+      {!value && <Text style={text('label', 'semibold')}>{app.location.pinZoom}</Text>}
       <Button label={app.location.useMyLocation} variant="secondary" onPress={() => void locateMe()} loading={locating} />
       {locationOff && <Text style={[text('label'), styles.muted]}>{app.location.locationOff}</Text>}
       <Text style={[text('label'), styles.muted]}>{app.location.pinHint}</Text>

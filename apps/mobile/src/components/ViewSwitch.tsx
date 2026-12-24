@@ -35,8 +35,8 @@ export function ViewSwitch() {
 }
 
 const styles = StyleSheet.create({
-  wrap: { flexDirection: 'row', backgroundColor: theme.color.surface, borderRadius: theme.radius.chip, padding: 2 },
-  option: { minHeight: theme.touchTarget, paddingHorizontal: theme.space[3], borderRadius: theme.radius.chip, justifyContent: 'center' },
+  wrap: { width: '100%', maxWidth: 480, flexDirection: 'row', backgroundColor: theme.color.surface, borderRadius: theme.radius.chip, padding: 2 },
+  option: { minHeight: theme.touchTarget, paddingHorizontal: theme.space[3], borderRadius: theme.radius.chip, flexGrow: 1, alignItems: 'center', justifyContent: 'center' },
   selected: { backgroundColor: theme.color.text },
   text: { color: theme.color.text },
   selectedText: { color: theme.color.surface },

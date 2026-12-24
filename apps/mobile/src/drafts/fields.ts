@@ -7,7 +7,10 @@ function wholeNumber(value: string): number | null {
   return digits === '' ? null : Number(digits);
 }
 
-/** The listing fields a draft would send, in the API's units: months, litres, paise, 6-decimal points. */
+/**
+ * The listing fields a draft would send, in the API's units: months, litres, paise, 6-decimal points.
+ * null means "not sent". To clear a value on the server, breed and milk are sent as 0 and the description as ''.
+ */
 export function draftFields(draft: Draft): FieldValues {
   const years = wholeNumber(draft.ageYears);
   const months = wholeNumber(draft.ageMonths);
@@ -15,12 +18,12 @@ export function draftFields(draft: Draft): FieldValues {
   const rupees = wholeNumber(draft.price);
   const values: FieldValues = {
     animal_type_id: draft.animalTypeId,
-    breed_id: draft.breedId,
+    breed_id: draft.breedId ?? 0,
     sex: draft.sex || null,
     age_months: years === null && months === null ? null : (years ?? 0) * 12 + (months ?? 0),
-    milk_litres_per_day: milk !== null && Number.isFinite(milk) ? Math.round(milk * 10) / 10 : null,
+    milk_litres_per_day: milk !== null && Number.isFinite(milk) ? Math.round(milk * 10) / 10 : 0,
     price_paise: rupees === null ? null : rupees * 100,
-    description: draft.description.trim() || null,
+    description: draft.description.trim(),
   };
   if (draft.place) {
     values.state_id = draft.place.stateId;

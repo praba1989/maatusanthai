@@ -101,6 +101,9 @@ export async function unwrap<T>(request: Promise<FetchResult<T>>): Promise<T> {
   return data as T;
 }
 
+/** A change to the user's own details in which nothing is changed yet. */
+export const NO_ME_CHANGES: Schemas['MePatchIn'] = { account_type: null, alternate_phone: null, language: null, location: null, name: null };
+
 /** The API's patch types list every field; send null for the ones not changed. */
 export function patch<T extends object>(empty: T, changes: Partial<T>): T {
   return { ...empty, ...changes };

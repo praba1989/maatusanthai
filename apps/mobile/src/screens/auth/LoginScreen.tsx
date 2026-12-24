@@ -10,8 +10,8 @@ import { Logo } from '../../components/Logo';
 import { OfflineBanner } from '../../components/ScreenState';
 import { TextField } from '../../components/TextField';
 import { fill, useI18n } from '../../i18n';
-import { api, ApiFailure, unwrap } from '../../lib/api';
-import { text } from '../../styles';
+import { api, ApiFailure, NO_ME_CHANGES, patch, unwrap } from '../../lib/api';
+import { page, text } from '../../styles';
 
 const RESEND_SECONDS = 60;
 
@@ -19,10 +19,15 @@ export function isValidMobile(value: string): boolean {
   return /^[6-9]\d{9}$/.test(value);
 }
 
+function waitSeconds(failure: ApiFailure): number {
+  const details = failure.details;
+  return typeof details === 'object' && details !== null && 'retry_after_seconds' in details && typeof details.retry_after_seconds === 'number' ? details.retry_after_seconds : Infinity;
+}
+
 /** Phone number, then the 6-digit code. */
 export function LoginScreen() {
   const { app, language, t } = useI18n();
-  const { signIn } = useAuth();
+  const { signIn, setUser } = useAuth();
   const [phone, setPhone] = useState('');
   const [code, setCode] = useState('');
   const [sent, setSent] = useState(false);
@@ -39,6 +44,7 @@ export function LoginScreen() {
   function message(failure: unknown): string {
     if (failure instanceof ApiFailure) {
       if (failure.code === 'offline') return t.common.offline;
+      if (failure.code === 'otp_rate_limited') return waitSeconds(failure) <= RESEND_SECONDS ? app.login.errors.otp_too_soon : app.login.errors.otp_limit;
       const known = (app.login.errors as Record<string, string>)[failure.code];
       if (known) return known;
     }
@@ -58,6 +64,11 @@ export function LoginScreen() {
       setCode('');
       setWait(RESEND_SECONDS);
     } catch (failure) {
+      // A code was sent to this number a moment ago: let the user type that one.
+      if (failure instanceof ApiFailure && failure.code === 'otp_rate_limited' && waitSeconds(failure) <= RESEND_SECONDS) {
+        setSent(true);
+        setWait(waitSeconds(failure));
+      }
       setError(message(failure));
     } finally {
       setBusy(false);
@@ -68,7 +79,10 @@ export function LoginScreen() {
     setBusy(true);
     setError(null);
     try {
-      await signIn(await unwrap(api.POST('/auth/otp/verify', { body: { phone, code } })));
+      const login = await unwrap(api.POST('/auth/otp/verify', { body: { phone, code } }));
+      await signIn(login);
+      // Messages and place names follow the language chosen on this phone.
+      if (login.user.language !== language) setUser(await unwrap(api.PATCH('/me', { body: patch(NO_ME_CHANGES, { language }) })).catch(() => login.user));
     } catch (failure) {
       setError(message(failure));
       setBusy(false);
@@ -111,6 +125,6 @@ export function LoginScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
   flex: { flex: 1 },
-  body: { padding: theme.space[4], gap: theme.space[3] },
+  body: { ...page, padding: theme.space[4], gap: theme.space[3] },
   muted: { color: theme.color.textMuted, textAlign: 'center' },
 });

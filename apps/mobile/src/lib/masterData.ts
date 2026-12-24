@@ -2,15 +2,33 @@ import { useQuery } from '@tanstack/react-query';
 
 import { useI18n } from '../i18n';
 import { api, unwrap, type Schemas } from './api';
+import { loadJson, saveJson } from './storage';
 
 type MasterData = Schemas['MasterDataOut'];
+
+const KEY = 'master-data';
+const isMasterData = (value: unknown): value is MasterData =>
+  typeof value === 'object' && value !== null && 'animal_types' in value && Array.isArray(value.animal_types) && 'rejection_reasons' in value && Array.isArray(value.rejection_reasons);
+
+/** The last answer is kept on the phone, so a post can be started without internet. */
+async function loadMasterData(): Promise<MasterData> {
+  try {
+    const fresh = await unwrap(api.GET('/master-data'));
+    await saveJson(KEY, fresh);
+    return fresh;
+  } catch (failure) {
+    const saved = await loadJson(KEY, isMasterData);
+    if (saved) return saved;
+    throw failure;
+  }
+}
 
 /** Animal types, breeds and rejection reasons. Cached for a day; they rarely change. */
 export function useMasterData() {
   const { language } = useI18n();
   const query = useQuery({
     queryKey: ['master-data'],
-    queryFn: () => unwrap(api.GET('/master-data')),
+    queryFn: loadMasterData,
     staleTime: 24 * 60 * 60 * 1000,
     gcTime: Infinity,
   });

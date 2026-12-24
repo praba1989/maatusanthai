@@ -9,7 +9,7 @@ import { ErrorState, Loading } from '../../components/ScreenState';
 import { useI18n } from '../../i18n';
 import { api, patch, unwrap, type Schemas } from '../../lib/api';
 import { useMasterData } from '../../lib/masterData';
-import { text } from '../../styles';
+import { page, text } from '../../styles';
 
 type Settings = Schemas['notifications.api.SettingsIn'];
 const NO_CHANGES: Settings = { animal_type_codes: null, enquiries: null, new_animals: null };
@@ -29,8 +29,14 @@ export function NotificationSettingsScreen({ onBack }: { onBack: () => void }) {
     onError: () => setNotice(t.common.error),
   });
 
-  if (settings.isPending) return <Loading />;
-  if (settings.isError) return <ErrorState error={settings.error} onRetry={() => void settings.refetch()} />;
+  if (!settings.data) {
+    return (
+      <View style={styles.screen}>
+        <ScreenHeader title={app.notifications.settings} onBack={onBack} />
+        {settings.isError ? <ErrorState error={settings.error} onRetry={() => void settings.refetch()} /> : <Loading />}
+      </View>
+    );
+  }
   const s = settings.data;
 
   function toggleType(code: string) {
@@ -71,7 +77,7 @@ function Row({ label, value, onChange }: { label: string; value: boolean; onChan
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  body: { padding: theme.space[4], gap: theme.space[3] },
+  body: { ...page, padding: theme.space[4], gap: theme.space[3] },
   row: { flexDirection: 'row', alignItems: 'center', minHeight: theme.touchTarget, gap: theme.space[2] },
   flex: { flex: 1 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[2] },

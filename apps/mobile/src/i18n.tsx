@@ -7,6 +7,8 @@ interface I18n {
   language: Language;
   t: Messages;
   app: Messages['app'];
+  /** False for a moment while the saved language is read. */
+  ready: boolean;
   /** True once the user has chosen a language on this phone. */
   chosen: boolean;
   setLanguage: (language: Language) => void;
@@ -19,6 +21,7 @@ const isLanguage = (value: unknown): value is Language => value === 'ta' || valu
 export function I18nProvider({ children, initial }: { children: ReactNode; initial?: Language }) {
   const [language, setLanguageState] = useState<Language>(initial ?? 'ta');
   const [chosen, setChosen] = useState(initial !== undefined);
+  const [ready, setReady] = useState(initial !== undefined);
 
   useEffect(() => {
     if (initial !== undefined) return;
@@ -27,6 +30,7 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
         setLanguageState(saved);
         setChosen(true);
       }
+      setReady(true);
     });
   }, [initial]);
 
@@ -37,8 +41,8 @@ export function I18nProvider({ children, initial }: { children: ReactNode; initi
   }, []);
 
   const value = useMemo(
-    () => ({ language, t: messages[language], app: messages[language].app, chosen, setLanguage }),
-    [language, chosen, setLanguage],
+    () => ({ language, t: messages[language], app: messages[language].app, ready, chosen, setLanguage }),
+    [language, ready, chosen, setLanguage],
   );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }

@@ -9,12 +9,13 @@ import { ConfirmDialog } from '../../components/ConfirmDialog';
 import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
 import { StatusChip } from '../../components/StatusChip';
 import { useDrafts } from '../../drafts/DraftsProvider';
-import { draftFromListing } from '../../drafts/fromListing';
+import { draftFromListing, withServerFiles } from '../../drafts/fromListing';
 import type { Draft } from '../../drafts/types';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
 import { useMasterData } from '../../lib/masterData';
-import { text } from '../../styles';
+import { REFRESH_MS } from '../../lib/refresh';
+import { page, text } from '../../styles';
 
 type Listing = Schemas['OwnListingOut'];
 type Row = { kind: 'local'; draft: Draft } | { kind: 'server'; listing: Listing };
@@ -29,16 +30,22 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
   const { app, t } = useI18n();
   const master = useMasterData();
   const client = useQueryClient();
-  const { drafts, create, update } = useDrafts();
+  const { drafts, create, update, discard } = useDrafts();
+  const [pulling, setPulling] = useState(false);
   const [confirm, setConfirm] = useState<{ message: string; action: () => void } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const listings = useQuery({ queryKey: ['my-listings'], queryFn: () => unwrap(api.GET('/me/listings', { params: { query: {} } })) });
+  const listings = useQuery({ queryKey: ['my-listings'], queryFn: () => unwrap(api.GET('/me/listings', { params: { query: {} } })), refetchInterval: REFRESH_MS });
   const plans = useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/products', { params: { query: {} } })) });
 
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['my-listings'] });
     void client.invalidateQueries({ queryKey: ['products'] });
   };
+  async function pull() {
+    setPulling(true);
+    await listings.refetch();
+    setPulling(false);
+  }
   const act = useMutation({
     mutationFn: async ({ id, action }: { id: number; action: 'activate' | 'sold' }) => {
       if (action === 'activate') return unwrap(api.POST('/listings/{listing_id}/activate', { params: { path: { listing_id: id } } }));
@@ -52,9 +59,33 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
     onSettled: refresh,
   });
 
+  /** Deletes an unfinished post on the server (when it got there) and on the phone. */
+  const removeDraft = useMutation({
+    mutationFn: async ({ serverId, localId }: { serverId: number | null; localId?: string }) => {
+      if (serverId !== null) {
+        try {
+          await unwrap(api.DELETE('/listings/{listing_id}', { params: { path: { listing_id: serverId } } }));
+        } catch (failure) {
+          // Already gone, or already sent: then only the copy on this phone goes away.
+          const phoneCopyOnly = localId && failure instanceof ApiFailure && (failure.status === 404 || failure.code === 'listing_not_deletable');
+          if (!phoneCopyOnly) throw failure;
+        }
+      }
+      if (localId) await discard(localId);
+    },
+    onError: (failure) => setNotice(failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : t.common.error),
+    onSuccess: () => setNotice(null),
+    onSettled: refresh,
+  });
+  const askRemove = (serverId: number | null, localId?: string) =>
+    setConfirm({ message: app.sell.removeDraftConfirm, action: () => removeDraft.mutate({ serverId, localId }) });
+
   function openEditor(listing: Listing) {
     const existing = drafts.find((d) => d.serverId === listing.id);
-    if (existing) return onOpenDraft(existing.localId);
+    if (existing) {
+      update(existing.localId, (d) => withServerFiles(d, listing));
+      return onOpenDraft(existing.localId);
+    }
     const fresh = create();
     update(fresh.localId, () => draftFromListing(fresh.localId, listing));
     onOpenDraft(fresh.localId);
@@ -96,10 +127,13 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
           <Text style={[text('body'), styles.reason]}>{fill(app.sell.reason, { reason: master.reasonText(listing.edit.rejection_reason) })}</Text>
         )}
         <View style={styles.actions}>
-          {listing.status === 'draft' && <Button label={app.sell.fixAndResubmit} onPress={() => openEditor(listing)} />}
+          {listing.status === 'draft' && <Button label={listing.rejection_reason ? app.sell.fixAndResubmit : app.continue} onPress={() => openEditor(listing)} />}
+          {listing.status === 'draft' && (
+            <Button label={app.sell.removeDraft} variant="danger" onPress={() => askRemove(listing.id, drafts.find((d) => d.serverId === listing.id)?.localId)} />
+          )}
           {canActivate && (
             <>
-              <Button label={app.sell.activate} onPress={() => act.mutate({ id: listing.id, action: 'activate' })} loading={act.isPending} />
+              <Button label={app.sell.activate} onPress={() => setConfirm({ message: paymentsOn ? app.sell.activatePaidConfirm : app.sell.activateConfirm, action: () => act.mutate({ id: listing.id, action: 'activate' }) })} loading={act.isPending} />
               {paymentsOn && <Text style={[text('label'), styles.center]}>{fill(app.sell.activateCost, { left: postsLeft })}</Text>}
             </>
           )}
@@ -127,6 +161,7 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
           </View>
         </View>
         <Button label={app.continue} onPress={() => onOpenDraft(draft.localId)} />
+        <Button label={app.sell.removeDraft} variant="danger" onPress={() => askRemove(draft.serverId, draft.localId)} />
       </View>
     );
   }
@@ -143,7 +178,13 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
       {listings.isPending && localOnly.length === 0 ? (
         <Loading />
       ) : listings.isError && localOnly.length === 0 ? (
-        <ErrorState error={listings.error} onRetry={() => void listings.refetch()} />
+        // Without internet a post can still be started; it is kept on the phone.
+        <View style={styles.screen}>
+          <View style={styles.list}>
+            <Button label={app.sell.addAnimal} onPress={() => onOpenDraft(create().localId)} testID="add-animal" />
+          </View>
+          <ErrorState error={listings.error} onRetry={() => void listings.refetch()} />
+        </View>
       ) : rows.length === 0 ? (
         <Empty message={app.sell.emptyTitle} action={app.sell.addAnimal} onAction={() => onOpenDraft(create().localId)} />
       ) : (
@@ -152,7 +193,7 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
           keyExtractor={(row) => (row.kind === 'local' ? `l-${row.draft.localId}` : `s-${row.listing.id}`)}
           renderItem={({ item }) => (item.kind === 'local' ? renderLocal(item.draft) : renderServer(item.listing))}
           contentContainerStyle={styles.list}
-          refreshControl={<RefreshControl refreshing={listings.isFetching} onRefresh={refresh} />}
+          refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
           ListHeaderComponent={
             <View style={styles.header}>
               <Button label={app.sell.addAnimal} onPress={() => onOpenDraft(create().localId)} testID="add-animal" />
@@ -176,7 +217,7 @@ export function MyListingsScreen({ onOpenDraft, onOpenPlans, onOpenEnquiries }: 
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: theme.color.background },
-  list: { padding: theme.space[3], gap: theme.space[3] },
+  list: { ...page, padding: theme.space[3], gap: theme.space[3] },
   header: { gap: theme.space[2] },
   card: { backgroundColor: theme.color.surface, borderRadius: theme.radius.card, borderWidth: 1, borderColor: theme.color.border, padding: theme.space[3], gap: theme.space[2] },
   row: { flexDirection: 'row', gap: theme.space[3] },

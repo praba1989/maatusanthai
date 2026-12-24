@@ -1,8 +1,15 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { focusManager } from '@tanstack/react-query';
 import React from 'react';
+import { FlatList } from 'react-native';
+import { act, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Gate } from '../src/App';
 import { LoginScreen } from '../src/screens/auth/LoginScreen';
+import { BuyHomeScreen } from '../src/screens/buy/BuyHomeScreen';
+import { NO_FILTERS } from '../src/screens/buy/filters';
 import { DetailScreen } from '../src/screens/buy/DetailScreen';
+import { EnquiriesScreen } from '../src/screens/common/EnquiriesScreen';
 import { MyListingsScreen } from '../src/screens/sell/MyListingsScreen';
 import { allText, cleanup, MASTER, mockApi, press, render, type } from '../test/helpers';
 
@@ -62,6 +69,28 @@ describe('login', () => {
     expect(allText(tree)).toContain('சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்');
   });
 
+  test('says why a new code is refused, and lets the user type the one already sent', async () => {
+    mockApi({ 'POST /auth/otp/request': { status: 429, body: { code: 'otp_rate_limited', message: '', details: { retry_after_seconds: 40 } } } });
+    const tree = await render(<LoginScreen />);
+    await type(tree, 'phone', '9876543210');
+    await press(tree, 'Send code');
+    expect(allText(tree)).toContain('Please wait before asking for a new code');
+    expect(allText(tree)).toContain('Enter the 6-digit code');
+  });
+
+  test('says when there were too many wrong codes', async () => {
+    mockApi({
+      'POST /auth/otp/request': { body: { resend_after_seconds: 60 } },
+      'POST /auth/otp/verify': { status: 429, body: { code: 'otp_locked', message: '', details: null } },
+    });
+    const tree = await render(<LoginScreen />);
+    await type(tree, 'phone', '9876543210');
+    await press(tree, 'Send code');
+    await type(tree, 'code', '000000');
+    await press(tree, 'Verify');
+    expect(allText(tree)).toContain('Too many wrong codes');
+  });
+
   test('sends the code and then asks for it', async () => {
     const calls = mockApi({ 'POST /auth/otp/request': { body: { resend_after_seconds: 60 } } });
     const tree = await render(<LoginScreen />);
@@ -91,6 +120,8 @@ describe('animal detail', () => {
     expect(before).not.toContain('Call seller');
 
     await press(tree, 'Show phone number');
+    expect(calls.some((c) => c.path === '/sellers/20/unlock')).toBe(false);
+    await press(tree, 'Yes');
     expect(calls.some((c) => c.path === '/sellers/20/unlock' && JSON.stringify(c.body) === '{"listing_id":7}')).toBe(true);
     expect(allText(tree)).toContain('Call seller');
   });
@@ -98,7 +129,7 @@ describe('animal detail', () => {
   test('opens the no-contacts screen when the buyer has none left', async () => {
     mockApi({
       'GET /master-data': { body: MASTER },
-      'GET /listings/7': { body: DETAIL },
+      'GET /listings/7': { body: { ...DETAIL, contacts_left: 0 } },
       'POST /sellers/20/unlock': { status: 409, body: { code: 'not_enough_credits', message: '', details: { kind: 'contact' } } },
     });
     const onNoContacts = jest.fn();
@@ -170,6 +201,8 @@ describe('my animals', () => {
     const tree = await render(<MyListingsScreen {...props} />);
     expect(allText(tree)).toContain('Uses 1 post, 0 left');
     await press(tree, 'Activate for 30 days');
+    expect(calls.some((c) => c.path === '/listings/5/activate')).toBe(false);
+    await press(tree, 'Yes');
     expect(calls.some((c) => c.method === 'POST' && c.path === '/listings/5/activate')).toBe(true);
     expect(allText(tree)).toContain('You have no posts left. Buy a plan to activate.');
     expect(allText(tree)).toContain('See plans');
@@ -191,6 +224,36 @@ describe('my animals', () => {
     expect(onOpenDraft).toHaveBeenCalled();
   });
 
+  test('deletes an unfinished post after asking, and says so when there is a problem', async () => {
+    const routes: Parameters<typeof mockApi>[0] = {
+      'GET /master-data': { body: MASTER },
+      'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+      'GET /me/listings': { body: [own({ status: 'draft' })] },
+      'DELETE /listings/5': { status: 500, body: { code: 'server_error', message: '', details: null } },
+    };
+    const calls = mockApi(routes);
+    const tree = await render(<MyListingsScreen {...props} />);
+    await press(tree, 'Delete');
+    expect(calls.some((c) => c.method === 'DELETE')).toBe(false);
+    await press(tree, 'Yes');
+    expect(allText(tree)).toContain('Something went wrong');
+
+    routes['DELETE /listings/5'] = { status: 204, body: undefined };
+    routes['GET /me/listings'] = { body: [] };
+    await press(tree, 'Delete');
+    await press(tree, 'Yes');
+    expect(allText(tree)).toContain('You have not posted an animal yet.');
+  });
+
+  test('a live post cannot be deleted by the seller', async () => {
+    mockApi({
+      'GET /master-data': { body: MASTER },
+      'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+      'GET /me/listings': { body: [own({ status: 'live', days_left: 12 })] },
+    });
+    expect(allText(await render(<MyListingsScreen {...props} />))).not.toContain('Delete');
+  });
+
   test('empty state offers to post an animal', async () => {
     mockApi({
       'GET /master-data': { body: MASTER },
@@ -201,4 +264,79 @@ describe('my animals', () => {
     expect(allText(tree)).toContain('You have not posted an animal yet.');
     expect(allText(tree)).toContain('Post animal');
   });
+});
+
+describe('the animal list', () => {
+  const page = (...ids: number[]) => ({ body: { items: ids.map((id) => ({ ...CARD, id })), next_cursor: null } });
+
+  function List() {
+    return <BuyHomeScreen filters={NO_FILTERS} setFilters={jest.fn()} onFilters={jest.fn()} onOpen={jest.fn()} onFavourites={jest.fn()} />;
+  }
+  const backToTheApp = () =>
+    act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+      await new Promise<void>((resolve) => setTimeout(resolve, 20));
+    });
+  const shown = (tree: ReactTestRenderer) => (tree.root.findByType(FlatList).props as { data: { id: number }[] }).data.map((c) => c.id);
+
+  test('new animals appear at the top, but do not move a list the buyer has scrolled', async () => {
+    const routes: Parameters<typeof mockApi>[0] = { 'GET /master-data': { body: MASTER }, 'GET /listings': page(1) };
+    mockApi(routes);
+    const tree = await render(<List />);
+    expect(shown(tree)).toEqual([1]);
+
+    routes['GET /listings'] = page(2, 1);
+    await backToTheApp();
+    expect(shown(tree)).toEqual([2, 1]);
+
+    await act(async () => {
+      (tree.root.findByType(FlatList).props as { onScroll: (e: unknown) => void }).onScroll({ nativeEvent: { contentOffset: { y: 900 } } });
+      await Promise.resolve();
+    });
+    routes['GET /listings'] = page(3, 2, 1);
+    await backToTheApp();
+    expect(shown(tree)).toEqual([2, 1]);
+    expect(allText(tree)).toContain('1 new');
+  });
+
+  test('the heart changes the card without loading the list again', async () => {
+    const calls = mockApi({ 'GET /master-data': { body: MASTER }, 'GET /listings': page(1), 'POST /listings/1/favourite': { status: 204, body: null } });
+    const tree = await render(<List />);
+    const before = calls.filter((c) => c.path === '/listings').length;
+    await press(tree, 'Save Kangayam');
+    expect(allText(tree)).toContain('♥');
+    expect(calls.filter((c) => c.path === '/listings')).toHaveLength(before);
+  });
+});
+
+test('a post can be started without internet', async () => {
+  await AsyncStorage.setItem('master-data', JSON.stringify(MASTER));
+  mockApi({ 'GET /me/listings': { status: 503, body: { code: 'error', message: '', details: null } }, 'GET /master-data': { status: 503, body: { code: 'error', message: '', details: null } } });
+  const open = jest.fn();
+  const tree = await render(<MyListingsScreen onOpenDraft={open} onOpenPlans={jest.fn()} onOpenEnquiries={jest.fn()} />);
+  await press(tree, 'Post animal');
+  expect(open).toHaveBeenCalled();
+  expect(allText(tree)).toContain('Draft');
+});
+
+test('accepting or declining a visit asks first', async () => {
+  const visit = { id: 3, listing_id: 5, kind: 'visit', role: 'seller', visit_status: 'pending', other_name: 'Kumar', other_village: 'Bhavani', animal_type_id: 1, breed_id: null, price_paise: 6500000, created_at: '2026-12-20T10:00:00Z' };
+  const calls = mockApi({
+    'GET /master-data': { body: MASTER },
+    'GET /me/enquiries': { body: { items: [visit], next_cursor: null } },
+    'POST /enquiries/3/accept': { body: {} },
+    'POST /enquiries/3/decline': { body: {} },
+  });
+  const sent = () => calls.filter((c) => c.method === 'POST').map((c) => c.path);
+  const tree = await render(<EnquiriesScreen onBack={jest.fn()} onOpenListing={jest.fn()} />);
+  await press(tree, 'Accept');
+  expect(allText(tree)).toContain('The buyer will see the exact place');
+  await press(tree, 'No');
+  expect(sent()).toEqual([]);
+  await press(tree, 'Accept');
+  await press(tree, 'Yes');
+  await press(tree, 'Decline');
+  await press(tree, 'Yes');
+  expect(sent()).toEqual(['/enquiries/3/accept', '/enquiries/3/decline']);
 });

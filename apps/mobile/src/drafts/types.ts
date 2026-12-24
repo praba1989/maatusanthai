@@ -4,7 +4,8 @@ export type MediaState = 'waiting' | 'uploading' | 'uploaded' | 'failed';
 export interface DraftMedia {
   localId: string;
   kind: MediaKind;
-  path: string; // in the app's own folder
+  path: string; // in the app's own folder; empty for a file that is only on the server
+  remoteUrl?: string | null; // short-lived link to a file that is only on the server
   contentType: string;
   size: number;
   serverId: number | null;

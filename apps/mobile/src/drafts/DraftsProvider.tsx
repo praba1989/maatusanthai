@@ -1,12 +1,15 @@
 import NetInfo from '@react-native-community/netinfo';
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { useAuth } from '../auth';
 import { deleteFile } from '../lib/files';
-import { loadJson, saveJson } from '../lib/storage';
+import { loadJson, remove, saveJson } from '../lib/storage';
 import { syncDraft } from './sync';
 import { emptyDraft, isDraftList, type Draft } from './types';
 
-const KEY = 'drafts';
+/** Each account has its own drafts, so the next person to log in on this phone does not see them. */
+const keyFor = (userId: number) => `drafts:${userId}`;
+const OLD_KEY = 'drafts'; // before drafts were kept per account
 
 interface DraftsState {
   ready: boolean;
@@ -16,7 +19,8 @@ interface DraftsState {
   create: () => Draft;
   update: (localId: string, change: (draft: Draft) => Draft) => void;
   discard: (localId: string) => Promise<void>;
-  sync: (localId: string) => Promise<void>;
+  /** retryFailed: also send files again that failed before. */
+  sync: (localId: string, retryFailed?: boolean) => Promise<void>;
 }
 
 const DraftsContext = createContext<DraftsState | null>(null);
@@ -25,28 +29,52 @@ function newId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** Drafts live on the phone first. They are saved after every change and sent when there is internet. */
+/** A new account starts with a fresh provider, so nothing of the last account stays in memory. */
 export function DraftsProvider({ children }: { children: ReactNode }) {
+  const userId = useAuth().user?.id ?? 0; // 0: nobody is logged in
+  return (
+    <UserDrafts key={userId} userId={userId}>
+      {children}
+    </UserDrafts>
+  );
+}
+
+/** Drafts live on the phone first. They are saved after every change and sent when there is internet. */
+function UserDrafts({ children, userId }: { children: ReactNode; userId: number }) {
   const [ready, setReady] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const latest = useRef<Draft[]>([]);
   const syncing = useRef(new Set<string>());
 
   useEffect(() => {
-    void loadJson(KEY, isDraftList).then((saved) => {
+    let current = true;
+    void (async () => {
+      const own = await loadJson(keyFor(userId), isDraftList);
+      const saved = own ?? (userId === 0 ? null : await loadJson(OLD_KEY, isDraftList));
+      if (!current) return;
+      if (!own && saved) {
+        await saveJson(keyFor(userId), saved);
+        await remove(OLD_KEY);
+      }
       // An upload cut off by closing the app starts again.
       const restored = (saved ?? []).map((d) => ({ ...d, media: d.media.map((m) => (m.state === 'uploading' ? { ...m, state: 'waiting' as const, progress: 0 } : m)) }));
       latest.current = restored;
       setDrafts(restored);
       setReady(true);
-    });
-  }, []);
+    })();
+    return () => {
+      current = false;
+    };
+  }, [userId]);
 
-  const commit = useCallback((next: Draft[]) => {
-    latest.current = next;
-    setDrafts(next);
-    void saveJson(KEY, next);
-  }, []);
+  const commit = useCallback(
+    (next: Draft[]) => {
+      latest.current = next;
+      setDrafts(next);
+      void saveJson(keyFor(userId), next);
+    },
+    [userId],
+  );
 
   const update = useCallback(
     (localId: string, change: (draft: Draft) => Draft) => {
@@ -65,19 +93,19 @@ export function DraftsProvider({ children }: { children: ReactNode }) {
     async (localId: string) => {
       const draft = latest.current.find((d) => d.localId === localId);
       commit(latest.current.filter((d) => d.localId !== localId));
-      await Promise.all((draft?.media ?? []).map((m) => deleteFile(m.path)));
+      await Promise.all((draft?.media ?? []).filter((m) => m.path).map((m) => deleteFile(m.path)));
     },
     [commit],
   );
 
   const sync = useCallback(
-    async (localId: string) => {
+    async (localId: string, retryFailed = false) => {
       if (syncing.current.has(localId)) return;
       const draft = latest.current.find((d) => d.localId === localId);
       if (!draft) return;
       syncing.current.add(localId);
       try {
-        await syncDraft(draft, update);
+        await syncDraft(draft, update, retryFailed);
       } finally {
         syncing.current.delete(localId);
       }

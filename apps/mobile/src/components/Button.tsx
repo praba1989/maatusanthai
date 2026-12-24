@@ -14,13 +14,16 @@ interface Props {
   loading?: boolean;
   style?: StyleProp<ViewStyle>;
   testID?: string;
+  /** What a screen reader says, when the label is only a sign. */
+  accessibilityLabel?: string;
 }
 
-export function Button({ label, onPress, variant = 'main', selected = false, disabled = false, loading = false, style, testID }: Props) {
+export function Button({ label, onPress, variant = 'main', selected = false, disabled = false, loading = false, style, testID, accessibilityLabel }: Props) {
   const inactive = disabled || loading;
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected, disabled: inactive, busy: loading }}
       disabled={inactive}
       onPress={onPress}

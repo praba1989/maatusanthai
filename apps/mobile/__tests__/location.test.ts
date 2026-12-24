@@ -1,7 +1,15 @@
 import Geolocation from '@react-native-community/geolocation';
 import { PermissionsAndroid, Platform } from 'react-native';
 
-import { askLocation } from '../src/lib/location';
+import type * as LocationModule from '../src/lib/location';
+
+// iOS answers only once while the app runs, so every test starts with a fresh copy.
+let askLocation: typeof LocationModule.askLocation;
+beforeEach(() => {
+  jest.isolateModules(() => {
+    askLocation = jest.requireActual<typeof LocationModule>('../src/lib/location').askLocation;
+  });
+});
 
 const original = Platform.OS;
 afterEach(() => {
@@ -23,6 +31,18 @@ describe('askLocation', () => {
     });
     await expect(askLocation('fine')).resolves.toBe(allowed);
     expect(android).not.toHaveBeenCalled();
+  });
+
+  it('can be used again on iOS, where the library answers only the first request', async () => {
+    runOn('ios');
+    let asked = 0;
+    jest.mocked(Geolocation.requestAuthorization).mockImplementation((success) => {
+      asked += 1;
+      if (asked === 1) success?.();
+    });
+    await expect(askLocation('fine')).resolves.toBe(true);
+    await expect(askLocation('fine')).resolves.toBe(true);
+    expect(asked).toBe(1);
   });
 
   it.each([

@@ -31,7 +31,7 @@ export function mockApi(routes: Routes): Call[] {
     calls.push({ method: request.method, path: url.pathname, body });
     const route = routes[`${request.method} ${url.pathname}`];
     const answer = typeof route === 'function' ? route(body, url) : (route ?? { status: 404, body: { code: 'not_found', message: '', details: null } });
-    return new Response(JSON.stringify(answer.body), { status: answer.status ?? 200, headers: { 'Content-Type': 'application/json' } });
+    return new Response(answer.status === 204 ? null : JSON.stringify(answer.body), { status: answer.status ?? 200, headers: { 'Content-Type': 'application/json' } });
   }) as typeof fetch;
   return calls;
 }
