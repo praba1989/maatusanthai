@@ -105,7 +105,7 @@ jobs:
       - name: Show failed tests in the run summary
         if: failure()
         run: |
-          grep -E '(^|: )(FAILED|ERROR|E  ) ' /tmp/test.log | cut -c1-300 | tail -60 > /tmp/failed.txt || true
+          grep -E '(^|: )(FAILED|ERROR|E  ) |● | FAIL ' /tmp/test.log | cut -c1-300 | tail -60 > /tmp/failed.txt || true
           [ -s /tmp/failed.txt ] && echo "::error title=Failed tests::$(sed 's/%/%25/g' /tmp/failed.txt | awk '{printf "%s%%0A", $0}')"
           exit 0
       - run: pnpm build
