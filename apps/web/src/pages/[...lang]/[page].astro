@@ -21,7 +21,8 @@ const showContact = legal || page === 'contact' || page === 'delete-account';
 const contact = [
   [t.contact.name, business.legalName],
   [t.contact.address, business.address],
-  [t.contact.email, business.email],
+  // Without an email, the contact page leaves the line out; the legal pages say it is still to be added.
+  ...(business.email || page !== 'contact' ? [[t.contact.email, business.email] as const] : []),
   ...(business.phone ? [[t.contact.phone, business.phone] as const] : []),
   [t.contact.grievance, business.grievanceOfficer],
 ] as const;
@@ -46,7 +47,7 @@ const jsonLd =
       <h1>{content.title}</h1>
       {legal && !business.legalCheckedOn && <p class="draft">{t.legalDraft}</p>}
       {legal && business.legalCheckedOn && <p class="muted">{fill(t.legalDate, { date: business.legalCheckedOn })}</p>}
-      {content.intro && <p class="lead">{content.intro}</p>}
+      {content.intro && (page !== 'contact' || business.email) && <p class="lead">{content.intro}</p>}
       {
         content.sections.map((section) => (
           <section>
