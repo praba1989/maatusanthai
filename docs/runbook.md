@@ -190,6 +190,7 @@ If codes do not arrive, look for "WhatsApp refused a login code" in the API log:
 
 | Error | Meaning |
 | --- | --- |
+| 10 | No permission. In `whatsapp_setup` on an account whose business is not verified: most likely Meta wants business verification first (seen 2026-12-24 with a correct token) |
 | 190 | The token is wrong or has expired |
 | 131042 | Payment method missing or refused |
 | 132001 | The message is not approved in that language: run `whatsapp_setup` |
