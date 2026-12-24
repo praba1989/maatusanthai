@@ -1355,7 +1355,7 @@ export interface components {
             price_paise: number | null;
             sex: string;
             taluk: string;
-            village: string;
+            village: string | null;
         };
         /** CompleteIn */
         CompleteIn: {
@@ -1439,7 +1439,7 @@ export interface components {
             id: number;
             kind: string;
             listing_id: number;
-            other_name: string;
+            other_name: string | null;
             other_village: string | null;
             price_paise: number | null;
             /** @enum {string} */
@@ -1895,7 +1895,7 @@ export interface components {
             account_type: string;
             id: number;
             member_since: string;
-            name: string;
+            name: string | null;
             unlocked: boolean;
         };
         /** StaffCreateIn */
@@ -3935,8 +3935,6 @@ export interface operations {
                 district_id?: number;
                 /** @description Parameter taluk_id */
                 taluk_id?: number;
-                /** @description Parameter village_id */
-                village_id?: number;
                 /** @description Parameter latitude */
                 latitude?: number;
                 /** @description Parameter longitude */

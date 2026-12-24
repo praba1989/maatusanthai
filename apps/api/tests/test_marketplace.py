@@ -8,14 +8,14 @@ from django_bolt.testing import TestClient
 
 from accounts.models import User
 from billing import credits
-from billing.models import CreditLedger
+from billing.models import CreditLedger, LedgerReason
 from catalog.models import AnimalType
 from core.errors import ApiError
 from listings import service as listing_service
 from listings.models import Listing
 from locations.models import Taluk, Village
 from marketplace import service
-from marketplace.models import ContactUnlock
+from marketplace.models import ContactUnlock, Enquiry
 from tests import factories as f
 from tests.conftest import Session
 
@@ -87,7 +87,6 @@ def test_filter_by_each_location_level(
     def ids(query: str) -> set[int]:
         return {i["id"] for i in client.get(f"/listings?{query}", headers=session.headers).json()["items"]}
 
-    assert ids(f"village_id={first.pk}") == {a.pk}
     assert ids(f"taluk_id={first.taluk_id}") == {a.pk} | (
         {b.pk} if other_taluk.taluk_id == first.taluk_id else set()
     )
@@ -113,7 +112,7 @@ def test_filter_by_distance(client: TestClient, seeded: None, login: Callable[[s
     item = client.get(
         f"/listings?latitude={ERODE[0]}&longitude={ERODE[1]}&radius_km=10", headers=session.headers
     )
-    assert item.json()["items"][0]["distance_km"] == 7
+    assert item.json()["items"][0]["distance_km"] == 8  # to the middle of the 2 km area, not to the pin
 
 
 def test_place_and_distance_together_are_refused(
@@ -197,6 +196,104 @@ def test_no_response_has_a_phone_number_or_exact_pin_before_it_is_allowed(
     assert abs(card["approx_point"]["latitude"] - float(EXACT_LAT)) < 0.02
     assert responses[6].json()["code"] == "unlock_required"
     assert responses[9].json()["code"] == "visit_not_accepted"
+
+
+def test_village_and_seller_name_are_shown_only_after_unlocking(
+    client: TestClient, seeded: None, login: Callable[[str], Session]
+) -> None:
+    seller = seller_with_numbers()
+    seller.name = "Hidden Seller"
+    seller.save()
+    item = live(seller=seller)
+    assert item.village and item.taluk
+    buyer = login("9876500061")
+    h = buyer.headers
+    client.post(f"/listings/{item.pk}/favourite", headers=h)
+    visit = client.post(f"/listings/{item.pk}/enquiries", headers=h, json={"kind": "visit"})
+    assert visit.status_code == 201  # payments are off, so no contact is needed
+    paths = ["/listings", f"/listings/{item.pk}", "/me/favourites", "/me/enquiries?role=buyer"]
+
+    def cards() -> list[dict[str, object]]:
+        return [
+            client.get("/listings", headers=h).json()["items"][0],
+            client.get(f"/listings/{item.pk}", headers=h).json()["card"],
+            client.get("/me/favourites", headers=h).json()[0],
+        ]
+
+    assert "Hidden Seller" not in visit.text
+    for path in paths:
+        assert "Hidden Seller" not in client.get(path, headers=h).text, path
+    assert [c["village"] for c in cards()] == [None, None, None]
+    assert all(c["taluk"] and c["district"] for c in cards())
+
+    client.post(f"/sellers/{seller.pk}/unlock", headers=h, json={"listing_id": item.pk})
+    assert all(c["village"] for c in cards())
+    assert client.get(f"/listings/{item.pk}", headers=h).json()["seller"]["name"] == "Hidden Seller"
+    enquiry = client.get("/me/enquiries?role=buyer", headers=h).json()["items"][0]
+    assert enquiry["other_name"] == "Hidden Seller"
+
+    other = login("9876500062")  # one buyer's unlock opens nothing for another buyer
+    assert client.get(f"/listings/{item.pk}", headers=other.headers).json()["card"]["village"] is None
+
+
+def test_seller_still_sees_the_village_of_their_own_post(
+    client: TestClient, seeded: None, login: Callable[[str], Session]
+) -> None:
+    session = login("9876500063")
+    live(seller=me(session))
+    assert client.get("/listings", headers=session.headers).json()["items"][0]["village"]
+
+
+def test_village_filter_does_not_tell_where_an_animal_is(
+    client: TestClient, seeded: None, login: Callable[[str], Session]
+) -> None:
+    item = live()
+    assert item.village_id
+    session = login("9876500064")
+    other = Village.objects.exclude(pk=item.village_id).first()
+    assert other
+    for village_id in (item.village_id, other.pk):
+        page = client.get(f"/listings?village_id={village_id}", headers=session.headers).json()
+        assert [i["id"] for i in page["items"]] == [item.pk]
+
+
+def test_distance_search_cannot_find_the_exact_pin(
+    client: TestClient, seeded: None, login: Callable[[str], Session]
+) -> None:
+    """Two pins in the same area must look the same from every place, also at the edge of a radius."""
+    first = live(latitude=Decimal("11.3401"), longitude=Decimal("77.7001"))
+    second = live(latitude=Decimal("11.3599"), longitude=Decimal("77.7199"))
+    session = login("9876500065")
+    seen = set()
+    for step in range(60):
+        latitude = 11.35 + 0.07 + step * 0.001  # moves across the 10 km edge
+        q = f"latitude={latitude}&longitude=77.71&radius_km=10"
+        items = client.get(f"/listings?{q}", headers=session.headers).json()["items"]
+        found = {i["id"]: i["distance_km"] for i in items}
+        assert found.get(first.pk) == found.get(second.pk), latitude
+        seen.add(bool(found))
+    assert seen == {True, False}  # the edge really was crossed
+
+
+def test_visit_request_needs_a_contact_when_payments_are_on(
+    client: TestClient, seeded: None, login: Callable[[str], Session]
+) -> None:
+    f.payments(True)
+    seller = seller_with_numbers()
+    item, sibling = live(seller=seller), live(seller=seller)
+    buyer = login("9876500066")
+    h = buyer.headers
+    credits.apply(me(buyer), credits.Change("contact", 2, LedgerReason.ADJUSTMENT))
+    before = credits.balance_of(me(buyer), "contact")
+    refused = client.post(f"/listings/{item.pk}/enquiries", headers=h, json={"kind": "visit"})
+    assert refused.status_code == 403 and refused.json()["code"] == "unlock_required"
+    assert not Enquiry.objects.filter(buyer=me(buyer)).exists()
+
+    client.post(f"/sellers/{seller.pk}/unlock", headers=h, json={"listing_id": item.pk})
+    for post in (item, sibling):  # one contact covers all animals of this seller
+        answer = client.post(f"/listings/{post.pk}/enquiries", headers=h, json={"kind": "visit"})
+        assert answer.status_code == 201
+    assert credits.balance_of(me(buyer), "contact") == before - 1
 
 
 def test_unlock_returns_both_numbers(

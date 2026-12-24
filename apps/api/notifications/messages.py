@@ -2,8 +2,8 @@
 
 TEXT: dict[str, dict[str, tuple[str, str]]] = {
     "new_listing": {
-        "ta": ("புதிய {animal} விற்பனைக்கு", "{village} அருகில் ₹{price}. பார்க்கத் தொடவும்."),
-        "en": ("New {animal} for sale", "Near {village} for ₹{price}. Tap to see."),
+        "ta": ("புதிய {animal} விற்பனைக்கு", "{area} அருகில் ₹{price}. பார்க்கத் தொடவும்."),
+        "en": ("New {animal} for sale", "Near {area} for ₹{price}. Tap to see."),
     },
     "new_listings_combined": {
         "ta": ("{count} புதிய கால்நடைகள்", "உங்கள் பகுதியில் {count} புதிய கால்நடைகள் விற்பனைக்கு வந்துள்ளன."),

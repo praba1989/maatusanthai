@@ -745,7 +745,14 @@
             "type": "string"
           },
           "village": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -1089,7 +1096,14 @@
             "type": "integer"
           },
           "other_name": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "other_village": {
             "anyOf": [
@@ -3139,7 +3153,14 @@
             "type": "string"
           },
           "name": {
-            "type": "string"
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "unlocked": {
             "type": "boolean"
@@ -6153,18 +6174,6 @@
             "description": "Parameter taluk_id",
             "in": "query",
             "name": "taluk_id",
-            "required": false,
-            "schema": {
-              "type": "integer"
-            }
-          },
-          {
-            "allowEmptyValue": false,
-            "allowReserved": false,
-            "deprecated": false,
-            "description": "Parameter village_id",
-            "in": "query",
-            "name": "village_id",
             "required": false,
             "schema": {
               "type": "integer"

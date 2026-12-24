@@ -45,7 +45,11 @@ def detail(user: User, listing_id: int) -> DetailOut:
     if listing is None:
         raise ApiError(404, "not_found", "This animal is no longer available")
     favourite = Favourite.objects.filter(user=user, listing=listing).exists()
-    card = search.card(listing, user, {listing.pk} if favourite else set())
+    own = listing.seller_id == user.pk
+    unlocked = own or active_unlock(user, listing.seller_id) is not None
+    card = search.card(
+        listing, user, {listing.pk} if favourite else set(), {listing.seller_id} if unlocked else set()
+    )
     photos = [p for p in (search.photo_out(m) for m in getattr(listing, "public_photos", [])) if p]
     video_row = ListingMedia.objects.filter(
         listing=listing, edit__isnull=True, kind=MediaKind.VIDEO, status=MediaStatus.READY
@@ -60,8 +64,6 @@ def detail(user: User, listing_id: int) -> DetailOut:
             poster=media_service.public_url(poster) if poster else None,
             duration_seconds=video_row.duration_seconds,
         )
-    own = listing.seller_id == user.pk
-    unlocked = own or active_unlock(user, listing.seller_id) is not None
     payments_on = AppSettings.load().payments_on
     visit = (
         Enquiry.objects.filter(listing=listing, buyer=user, kind=EnquiryKind.VISIT)
@@ -80,7 +82,7 @@ def detail(user: User, listing_id: int) -> DetailOut:
         live_since=listing.first_live_at.isoformat() if listing.first_live_at else None,
         seller=SellerOut(
             id=listing.seller_id,
-            name=listing.seller.name,
+            name=listing.seller.name if unlocked else None,
             account_type=listing.seller.account_type,
             member_since=listing.seller.created_at.date().isoformat(),
             unlocked=unlocked,
@@ -140,6 +142,8 @@ def create_enquiry(buyer: User, listing_id: int, kind: str) -> Enquiry:
         enquiry = Enquiry.objects.create(listing=listing, buyer=buyer, kind=kind)
         transaction.on_commit(lambda: events.enquiry_created(enquiry.pk))
         return enquiry
+    if AppSettings.load().payments_on and active_unlock(buyer, listing.seller_id) is None:
+        raise ApiError(403, "unlock_required", "Unlock the seller's contact first")
     try:
         with transaction.atomic():
             enquiry = Enquiry.objects.create(

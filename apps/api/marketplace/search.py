@@ -1,9 +1,14 @@
-"""Listing search for buyers. Returns live posts only, with an approximate point and never the exact pin."""
+"""Listing search for buyers. Returns live posts only, with an approximate point and never the exact pin.
+
+Distances are measured to that approximate point too: distances to the exact pin, asked from many
+places, would give the pin away. The village is named only to buyers who unlocked the seller.
+"""
 
 import base64
 import binascii
 import json
 import math
+from collections.abc import Iterable
 from dataclasses import dataclass
 from decimal import Decimal
 from typing import Literal, Protocol
@@ -16,11 +21,12 @@ from accounts.models import User
 from core.errors import ApiError
 from listings import media_service
 from listings.models import Listing, ListingMedia, ListingStatus, MediaKind, MediaStatus
-from marketplace.models import Favourite
+from marketplace.models import ContactUnlock, Favourite
 from marketplace.schemas import CardOut, Photo, Point
 
 RADII_KM = (10, 25, 50, 100)
-APPROX_GRID_DEGREES = 0.02  # about 2 km: buyers see the area, not the farm
+APPROX_GRID_DEGREES = Decimal("0.02")  # about 2 km: buyers see the area, not the farm
+APPROX_MARGIN_M = 2000  # more than the pin can ever be from its approximate point (about 1.6 km)
 PAGE_SIZE = 20
 MAX_DISTANCE_OFFSET = 2000
 
@@ -30,7 +36,6 @@ class Filters:
     state_id: int | None = None
     district_id: int | None = None
     taluk_id: int | None = None
-    village_id: int | None = None
     latitude: float | None = None
     longitude: float | None = None
     radius_km: int | None = None
@@ -47,7 +52,7 @@ class Filters:
 
     @property
     def by_place(self) -> bool:
-        return any(v is not None for v in (self.state_id, self.district_id, self.taluk_id, self.village_id))
+        return any(v is not None for v in (self.state_id, self.district_id, self.taluk_id))
 
 
 def approx_point(latitude: Decimal | None, longitude: Decimal | None) -> Point | None:
@@ -57,9 +62,20 @@ def approx_point(latitude: Decimal | None, longitude: Decimal | None) -> Point |
     step = APPROX_GRID_DEGREES
 
     def snap(value: Decimal) -> float:
-        return round((math.floor(float(value) / step) + 0.5) * step, 4)
+        return float((math.floor(value / step) + Decimal("0.5")) * step)
 
     return Point(latitude=snap(latitude), longitude=snap(longitude))
+
+
+# The same point as `approx_point`, for distances inside the database.
+_APPROX_SQL = (
+    "ST_SetSRID(ST_MakePoint("
+    + ", ".join(
+        f"((floor(listings.{column} / {APPROX_GRID_DEGREES}) + 0.5) * {APPROX_GRID_DEGREES})::float8"
+        for column in ("longitude", "latitude")
+    )
+    + "), 4326)::geography"
+)
 
 
 def photo_out(media: ListingMedia) -> Photo | None:
@@ -101,7 +117,16 @@ def place_name(place: _Named | None, language: str) -> str:
     return place.name_en if language == "en" else place.name_ta
 
 
-def card(listing: Listing, user: User, favourites: set[int]) -> CardOut:
+def unlocked_sellers(user: User, seller_ids: Iterable[int]) -> set[int]:
+    """The sellers among these whose contact this buyer has."""
+    return set(
+        ContactUnlock.objects.filter(
+            buyer=user, seller_id__in=set(seller_ids), returned_at__isnull=True
+        ).values_list("seller_id", flat=True)
+    )
+
+
+def card(listing: Listing, user: User, favourites: set[int], unlocked: set[int]) -> CardOut:
     photos = [p for p in (photo_out(m) for m in getattr(listing, "public_photos", [])) if p]
     distance = getattr(listing, "distance_m", None)
     return CardOut(
@@ -112,7 +137,9 @@ def card(listing: Listing, user: User, favourites: set[int]) -> CardOut:
         age_months=listing.age_months,
         milk_litres_per_day=listing.milk_litres_per_day,
         price_paise=listing.price_paise,
-        village=place_name(listing.village, user.language),
+        village=place_name(listing.village, user.language)
+        if listing.seller_id == user.pk or listing.seller_id in unlocked
+        else None,
         taluk=place_name(listing.taluk, user.language),
         district=place_name(listing.district, user.language),
         approx_point=approx_point(listing.latitude, listing.longitude),
@@ -166,7 +193,7 @@ def search(user: User, f: Filters) -> tuple[list[CardOut], str | None]:
     if f.by_distance and f.by_place:
         raise ApiError(400, "filter_conflict", "Filter by place or by distance, not both")
     rows = live_listings().prefetch_related(public_photos_prefetch())
-    for field in ("state_id", "district_id", "taluk_id", "village_id", "animal_type_id", "breed_id"):
+    for field in ("state_id", "district_id", "taluk_id", "animal_type_id", "breed_id"):
         value = getattr(f, field)
         if value is not None:
             rows = rows.filter(**{field: value})
@@ -188,12 +215,14 @@ def search(user: User, f: Filters) -> tuple[list[CardOut], str | None]:
             raise ApiError(400, "invalid_distance", "The location is not valid")
         point = "ST_SetSRID(ST_MakePoint(%s, %s), 4326)::geography"
         params = [f.longitude, f.latitude]
+        radius = f.radius_km * 1000
         rows = (
-            rows.annotate(distance_m=RawSQL(f"ST_Distance(listings.location, {point})", params))  # noqa: S611
+            rows.annotate(distance_m=RawSQL(f"ST_Distance({_APPROX_SQL}, {point})", params))  # noqa: S611
             .filter(
+                # The first test uses the index and is always wider, so only the second one decides.
                 RawSQL(  # noqa: S611 (values are bound parameters)
-                    f"ST_DWithin(listings.location, {point}, %s)",
-                    [*params, f.radius_km * 1000],
+                    f"ST_DWithin(listings.location, {point}, %s) AND ST_DWithin({_APPROX_SQL}, {point}, %s)",
+                    [*params, radius + APPROX_MARGIN_M, *params, radius],
                     output_field=BooleanField(),
                 )
             )
@@ -213,4 +242,5 @@ def search(user: User, f: Filters) -> tuple[list[CardOut], str | None]:
             "listing_id", flat=True
         )
     )
-    return [card(listing, user, favourites) for listing in page], next_cursor
+    unlocked = unlocked_sellers(user, (p.seller_id for p in page))
+    return [card(listing, user, favourites, unlocked) for listing in page], next_cursor

@@ -127,7 +127,7 @@ class Command(BaseCommand):
             raise CommandError("No user to search as; run with --create first")
         sample = list(
             Listing.objects.filter(status=ListingStatus.LIVE).values(
-                "district_id", "taluk_id", "village_id", "animal_type_id"
+                "district_id", "taluk_id", "animal_type_id"
             )[:2000]
         )
         if not sample:

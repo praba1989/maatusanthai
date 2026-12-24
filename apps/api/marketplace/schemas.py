@@ -23,7 +23,7 @@ class CardOut(msgspec.Struct):
     age_months: int | None
     milk_litres_per_day: Decimal | None
     price_paise: int | None
-    village: str
+    village: str | None  # None until the buyer unlocks this seller
     taluk: str
     district: str
     approx_point: Point | None  # never the exact pin
@@ -40,7 +40,7 @@ class SearchPage(msgspec.Struct):
 
 class SellerOut(msgspec.Struct):
     id: int
-    name: str
+    name: str | None  # None until the buyer unlocks this seller
     account_type: str
     member_since: str
     unlocked: bool
@@ -91,7 +91,8 @@ class EnquiryOut(msgspec.Struct):
     visit_status: str
     created_at: str
     role: Literal["buyer", "seller"]
-    other_name: str  # the seller's name for a buyer, the buyer's name for a seller
+    # The buyer for a seller. The seller for a buyer, once unlocked or once the visit is accepted.
+    other_name: str | None
     other_village: str | None
     animal_type_id: int
     breed_id: int | None

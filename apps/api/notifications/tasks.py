@@ -20,17 +20,18 @@ def _animal_name(listing: Listing, language: str) -> str:
     return listing.animal_type.name_ta if language == "ta" else listing.animal_type.name_en
 
 
-def _village(listing: Listing, language: str) -> str:
-    if not listing.village:
+def _area(listing: Listing, language: str) -> str:
+    """The taluk. The village is only for buyers who unlocked the seller."""
+    if not listing.taluk:
         return ""
-    return listing.village.name_ta if language == "ta" else listing.village.name_en
+    return listing.taluk.name_ta if language == "ta" else listing.taluk.name_en
 
 
 @shared_task(name="notifications.match_new_listing")
 def match_new_listing(listing_id: int) -> int:
     """Alerts buyers in the same district who chose or recently searched this animal type."""
     listing = (
-        Listing.objects.select_related("animal_type", "village")
+        Listing.objects.select_related("animal_type", "taluk")
         .filter(pk=listing_id, status=ListingStatus.LIVE, first_live_at__isnull=False)
         .first()
     )
@@ -60,7 +61,7 @@ def match_new_listing(listing_id: int) -> int:
                 service.NEW_LISTING,
                 buyer.language,
                 animal=_animal_name(listing, buyer.language),
-                village=_village(listing, buyer.language),
+                area=_area(listing, buyer.language),
                 price=messages.rupees(listing.price_paise),
             )
             rows.append(

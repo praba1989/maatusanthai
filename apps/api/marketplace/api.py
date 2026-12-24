@@ -7,12 +7,13 @@ from django_bolt import Request, Router
 from django_bolt.middleware import rate_limit
 
 from accounts.auth import MODERATOR, USER, current_staff, current_user
+from accounts.models import User
 from core import audit
 from core.errors import ApiError
 from core.ratelimits import burst, rps
 from core.requests import client_ip
 from marketplace import search, service
-from marketplace.models import ContactUnlock, Enquiry, Favourite, Report, ReportStatus
+from marketplace.models import ContactUnlock, Enquiry, Favourite, Report, ReportStatus, VisitStatus
 from marketplace.schemas import (
     AdminReportOut,
     CardOut,
@@ -40,7 +41,6 @@ def search_listings(
     state_id: int | None = None,
     district_id: int | None = None,
     taluk_id: int | None = None,
-    village_id: int | None = None,
     latitude: float | None = None,
     longitude: float | None = None,
     radius_km: int | None = None,
@@ -55,7 +55,6 @@ def search_listings(
         state_id=state_id,
         district_id=district_id,
         taluk_id=taluk_id,
-        village_id=village_id,
         latitude=latitude,
         longitude=longitude,
         radius_km=radius_km,
@@ -96,7 +95,8 @@ def my_favourites(request: Request) -> list[CardOut]:
     ids = list(Favourite.objects.filter(user=user).order_by("-id").values_list("listing_id", flat=True)[:200])
     rows = search.live_listings().prefetch_related(search.public_photos_prefetch()).filter(pk__in=ids)
     by_id = {r.pk: r for r in rows}
-    return [search.card(by_id[i], user, set(ids)) for i in ids if i in by_id]
+    unlocked = search.unlocked_sellers(user, (r.seller_id for r in rows))
+    return [search.card(by_id[i], user, set(ids), unlocked) for i in ids if i in by_id]
 
 
 @router.post("/listings/{listing_id}/report", status_code=201, **USER)
@@ -119,9 +119,8 @@ def unlock_seller(request: Request, seller_id: int, data: UnlockIn) -> ContactOu
 def create_enquiry(request: Request, listing_id: int, data: EnquiryIn) -> EnquiryOut:
     user = current_user(request)
     enquiry = service.create_enquiry(user, listing_id, data.kind)
-    return _enquiry_out(
-        Enquiry.objects.select_related("listing__seller").get(pk=enquiry.pk), user.pk, user.language
-    )
+    row = Enquiry.objects.select_related("listing__seller__village").get(pk=enquiry.pk)
+    return _enquiry_out(row, user, search.unlocked_sellers(user, [row.listing.seller_id]))
 
 
 @router.post("/enquiries/{enquiry_id}/accept", **USER)
@@ -129,7 +128,7 @@ def accept_visit(request: Request, enquiry_id: int) -> EnquiryOut:
     user = current_user(request)
     enquiry = service.decide_visit(user, enquiry_id, accept=True)
     return _enquiry_out(
-        Enquiry.objects.select_related("buyer__village", "listing").get(pk=enquiry.pk), user.pk, user.language
+        Enquiry.objects.select_related("buyer__village", "listing").get(pk=enquiry.pk), user, set()
     )
 
 
@@ -138,7 +137,7 @@ def decline_visit(request: Request, enquiry_id: int) -> EnquiryOut:
     user = current_user(request)
     enquiry = service.decide_visit(user, enquiry_id, accept=False)
     return _enquiry_out(
-        Enquiry.objects.select_related("buyer__village", "listing").get(pk=enquiry.pk), user.pk, user.language
+        Enquiry.objects.select_related("buyer__village", "listing").get(pk=enquiry.pk), user, set()
     )
 
 
@@ -147,8 +146,9 @@ def visit_location(request: Request, enquiry_id: int) -> LocationOut:
     return service.visit_location(current_user(request), enquiry_id)
 
 
-def _enquiry_out(e: Enquiry, user_id: int, viewer_language: str = "ta") -> EnquiryOut:
-    as_buyer = e.buyer_id == user_id
+def _enquiry_out(e: Enquiry, user: User, unlocked: set[int]) -> EnquiryOut:
+    as_buyer = e.buyer_id == user.pk
+    known = not as_buyer or e.listing.seller_id in unlocked or e.visit_status == VisitStatus.ACCEPTED
     other = e.listing.seller if as_buyer else e.buyer
     return EnquiryOut(
         id=e.pk,
@@ -157,8 +157,8 @@ def _enquiry_out(e: Enquiry, user_id: int, viewer_language: str = "ta") -> Enqui
         visit_status=e.visit_status,
         created_at=e.created_at.isoformat(),
         role="buyer" if as_buyer else "seller",
-        other_name=other.name,
-        other_village=search.place_name(other.village, viewer_language) or None,
+        other_name=other.name if known else None,
+        other_village=(search.place_name(other.village, user.language) or None) if known else None,
         animal_type_id=e.listing.animal_type_id,
         breed_id=e.listing.breed_id,
         price_paise=e.listing.price_paise,
@@ -175,8 +175,9 @@ def my_enquiries(
     if cursor:
         rows = rows.filter(id__lt=cursor)
     page = list(rows[:51])
+    unlocked = search.unlocked_sellers(user, (e.listing.seller_id for e in page))
     return EnquiryPage(
-        items=[_enquiry_out(e, user.pk, user.language) for e in page[:50]],
+        items=[_enquiry_out(e, user, unlocked) for e in page[:50]],
         next_cursor=page[49].pk if len(page) > 50 else None,
     )
 
