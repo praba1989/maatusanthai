@@ -110,11 +110,11 @@ def _deliver_for_user(user_id: int, now: datetime) -> int:
             Notification.objects.filter(pk__in=[n.pk for n in alerts]).update(push_after=next_alert_time(now))
             alerts = []
         if alerts:
-            from listings.models import Listing, ListingStatus
+            from listings.models import BUYERS_SEE, Listing
 
             live = set(
                 Listing.objects.filter(
-                    pk__in=[int(n.data["listing_id"]) for n in alerts], status=ListingStatus.LIVE
+                    BUYERS_SEE, pk__in=[int(n.data["listing_id"]) for n in alerts]
                 ).values_list("pk", flat=True)
             )
             sent_today = Notification.objects.filter(

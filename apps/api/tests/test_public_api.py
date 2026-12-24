@@ -97,6 +97,7 @@ def test_nothing_private_is_returned(client: TestClient, seeded: None) -> None:
         "district_en",
         "district_ta",
         "photo",
+        "by_broker",
     }
 
 

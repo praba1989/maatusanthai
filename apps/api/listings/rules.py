@@ -8,7 +8,10 @@ from core.errors import ApiError
 from locations.models import Village
 
 MIN_AGE_MONTHS = 6
+MAX_PRICE_PAISE = 10_000_000_00  # ₹1 crore
 POST_DAYS = 30
+ASK_AFTER_DAYS = 7  # ask the seller if the animal is still for sale
+HIDE_AFTER_DAYS = 2  # no answer: hide the post until they answer
 CLOSE_AFTER_HOLD_DAYS = 90
 
 # Ten digits that look like an Indian mobile number, allowing spaces, dots or dashes between digits,

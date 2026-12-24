@@ -14,6 +14,7 @@ from adminpanel.schemas import (
     AdminListingOut,
     AdminMedia,
     AdminPlace,
+    AnimalOwner,
     AnimalTypeIn,
     BreedIn,
     BreedPatch,
@@ -38,6 +39,7 @@ from core.requests import client_ip
 from core.security import last_four
 from listings import media_service
 from listings.models import EditStatus, Listing, ListingEdit, ListingMedia, ListingStatusHistory, MediaStatus
+from listings.state_machine import FINAL
 from locations.models import District, State, Taluk, Village
 from marketplace.models import Report
 
@@ -175,6 +177,34 @@ def _seller(user: User) -> SellerHistory:
         posts_rejected=rejected,
         posts_removed=removed,
         reports_against=Report.objects.filter(listing__seller=user).count(),
+        broker_rejected=user.broker_rejected_at is not None,
+    )
+
+
+def _owner(listing: Listing) -> AnimalOwner | None:
+    person = listing.broker_seller
+    if person is None:
+        return None
+    same: list[int] = []
+    if person.phone:
+        same = list(
+            Listing.objects.filter(
+                Q(broker_seller__phone=person.phone) | Q(seller__phone=person.phone),
+                animal_type=listing.animal_type,
+            )
+            .exclude(pk=listing.pk)
+            .exclude(status__in=[*FINAL, "draft"])
+            # The same broker may well sell several animals of one owner.
+            .exclude(seller=listing.seller)
+            .order_by("-id")
+            .values_list("pk", flat=True)[:10]
+        )
+    return AnimalOwner(
+        name=person.name,
+        phone=person.phone,
+        village=person.village.name_en,
+        agreed_at=person.consent_at.isoformat(),
+        maybe_same_animal=same,
     )
 
 
@@ -183,6 +213,7 @@ def listing_detail(request: Request, listing_id: int) -> AdminListingOut:
     current_staff(request)
     listing = (
         Listing.objects.select_related("animal_type", "breed", "village", "taluk", "district", "seller")
+        .select_related("broker_seller__village")
         .filter(pk=listing_id)
         .first()
     )
@@ -217,6 +248,7 @@ def listing_detail(request: Request, listing_id: int) -> AdminListingOut:
         ],
         pending_edit=dict(edit.data) if edit else None,
         seller=_seller(listing.seller),
+        owner=_owner(listing),
         history=[
             HistoryRow(
                 from_status=h.from_status,
@@ -269,7 +301,13 @@ def listings(
 
 
 @router.get("/users", **MODERATOR)
-def users(request: Request, q: str | None = None, cursor: int | None = None, limit: int = 50) -> UserPage:
+def users(
+    request: Request,
+    q: str | None = None,
+    account_type: Literal["farmer", "trader", "broker"] | None = None,
+    cursor: int | None = None,
+    limit: int = 50,
+) -> UserPage:
     """Users by name or the last digits of their number. Full numbers are never shown."""
     current_staff(request)
     rows = User.objects.select_related("district").annotate(posts=Count("listings")).order_by("-id")
@@ -280,6 +318,8 @@ def users(request: Request, q: str | None = None, cursor: int | None = None, lim
             if term.isdigit() and len(term) <= 4
             else rows.filter(name__icontains=term)
         )
+    if account_type:
+        rows = rows.filter(account_type=account_type)
     if cursor:
         rows = rows.filter(id__lt=cursor)
     limit = max(1, min(limit, 100))
@@ -294,6 +334,7 @@ def users(request: Request, q: str | None = None, cursor: int | None = None, lim
                 district=u.district.name_en if u.district else None,
                 posts=u.posts,
                 deleted=u.deleted_at is not None,
+                broker_rejected=u.broker_rejected_at is not None,
                 created_at=u.created_at.isoformat(),
             )
             for u in page[:limit]

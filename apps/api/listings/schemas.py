@@ -21,6 +21,11 @@ class ListingFields(msgspec.Struct, forbid_unknown_fields=True, omit_defaults=Tr
     latitude: Decimal | None = None
     longitude: Decimal | None = None
     price_paise: Price | None = None
+    # For brokers only.
+    broker_seller_id: int | None = None  # the person this animal belongs to; 0 means my own
+    owner_price_paise: Price | None = None  # with margin_paise, instead of price_paise
+    margin_paise: Annotated[int, msgspec.Meta(ge=0, le=10_000_000_00)] | None = None
+    is_private: bool | None = None  # true: only the broker sees this post
 
 
 class SubmitIn(msgspec.Struct, forbid_unknown_fields=True):
@@ -62,6 +67,11 @@ class EditOut(msgspec.Struct):
     rejection_note: str
 
 
+class BrokerSellerRef(msgspec.Struct):
+    id: int
+    name: str
+
+
 class OwnListingOut(msgspec.Struct):
     id: int
     status: str
@@ -85,6 +95,12 @@ class OwnListingOut(msgspec.Struct):
     rejection_note: str
     media: list[MediaOut]
     edit: EditOut | None
+    broker_seller: BrokerSellerRef | None  # the person a broker posted this for
+    owner_price_paise: int | None  # a broker's own sums; buyers only ever get price_paise
+    margin_paise: int | None
+    is_private: bool
+    # "asked": tell us if it is still for sale. "hidden": no answer, so buyers do not see it now.
+    sale_question: str | None
 
 
 class RejectIn(msgspec.Struct, forbid_unknown_fields=True):

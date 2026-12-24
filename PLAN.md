@@ -121,11 +121,28 @@ These rules are the source of truth. Put them in the backend and test them. The 
 - After a login with a code, the user must choose a 4-digit PIN. Every later login, on any phone, uses the mobile number and the PIN.
 - PIN limits (settings in `apps/api/config/settings.py`): five wrong PINs lock the PIN until the user logs in with a code; at most 60 wrong PINs or number checks per IP address per hour; PINs like 1111, 1234 and 4321 are refused. Logging in with a code removes the old PIN and ends the older sessions. The PIN is stored only as a keyed, slow hash.
 - Every account can buy and sell. There is no buyer or seller role. The app has a Buy / Sell switch.
-- `account_type` is farmer or trader. It is only a label.
+- `account_type` is farmer, trader or broker. Farmer and trader are only labels; a broker can also post for other people (see Brokers).
 - Admin staff are separate accounts: `moderator` or `super_admin`.
 - Free posts and contacts are given once per phone number, when the profile is completed. Deleting and registering again does not give them again.
 - OTP limits (defaults chosen in Phase 1, not yet confirmed; they are settings in `apps/api/config/settings.py`): a code lasts 5 minutes; 5 wrong attempts per code, the sixth is refused; 60 seconds before a new code; at most 5 codes per number per hour and 10 per day; at most 30 codes per IP address per hour.
 - A seller must add an alternate mobile number before submitting their first post. It must be different from their login number.
+
+### Brokers
+
+Decided on 2026-12-24.
+
+- A broker (தரகர்) is a normal account with `account_type` broker. Anyone can choose it; no approval is needed first.
+- A broker keeps a private list of sellers: name, mobile number and village. To add one, the broker confirms that the person agreed to the sale and to sharing these details.
+- Each post is the broker's own animal or for one person in that list. The person can be changed only while the post is a draft.
+- Every post still needs admin approval. The admin sees the person's name and number, and other open posts that may be the same animal.
+- Buyers see that a broker posted the animal, and unlocking gives the broker's number. One contact opens all of that broker's animals. The person's name and number are never returned to buyers, the website, messages or logs.
+- A broker can enter the owner's price and a margin; the server adds them up. Buyers, the website and the admin panel get only the total. A price change needs no approval, as for every post.
+- A broker's post is public by default. The broker can make a draft or a live post private: then only the broker sees it, for their own records. A private draft needs no approval, uses no post and can be marked as sold. Sending it for approval makes it public. A live post that was made private can be made public again without a new approval; its 30 days keep running.
+- Brokers are free for now. When payments are turned on, there will be a separate broker plan with 100 posts. Its price, and whether only brokers can buy it, are not decided yet.
+- An admin can reject a broker at any time. The broker cannot add, submit or activate posts, and buyers no longer see the live ones. Nothing is deleted and an admin can undo it. A new account with the same number stays rejected.
+- A person with open posts cannot be removed from the list. Removing a person, or deleting the broker's account, erases the name and number.
+- A broker with open posts for other people cannot change to farmer or trader.
+- The app does not handle commission.
 
 ### Animal posts
 
@@ -142,7 +159,7 @@ These rules are the source of truth. Put them in the backend and test them. The 
 
 | State | Meaning | Next |
 | --- | --- | --- |
-| `draft` | Not submitted, or rejected with a reason | `pending`, `removed` |
+| `draft` | Not submitted, or rejected with a reason | `pending`, `removed`; `sold` only for a broker's private post |
 | `pending` | Waiting for a moderator | `live`, `awaiting_plan`, `on_hold`, `draft`, `removed` |
 | `awaiting_plan` | Approved, but the seller has no posts left | `live` when the seller activates it, `pending` if edited, `removed` |
 | `live` | Visible to buyers for 30 days; may have a pending edit | `on_hold`, `sold`, `removed` |
@@ -154,6 +171,7 @@ These rules are the source of truth. Put them in the backend and test them. The 
 - Going live for the first time uses one post from the seller's balance and sets `expires_at` to 30 days later. Normally that is the moment the admin approves it.
 - Approving an edit uses no post and keeps the same `expires_at`. If the post went `on_hold` while the edit was waiting, it stays `on_hold` with the new details.
 - Activating an `on_hold` post uses one post and starts a new 30 days. There is no free activation. If details changed, it needs approval first.
+- Every 7 days a live post asks its seller or broker "Is this animal still for sale?". With no answer in 2 days the post is hidden from buyers and the website, but stays `live` and its 30 days keep running. "Yes" shows it again at once and uses no post; "Sold" closes it. Questions start only from 7 am to 8 pm. Private posts are not asked.
 - Topping up does not activate posts automatically. The seller chooses which posts to activate, including `awaiting_plan` posts. Activating an `awaiting_plan` post is its first time live: it uses one post, needs no new approval, and its 30 days start on the activation date, not the approval date.
 - Editing photos or animal details of an `awaiting_plan` post sends it back to `pending` for approval. A price-only change does not.
 - Marking as sold is always free.
@@ -177,7 +195,7 @@ These rules are the source of truth. Put them in the backend and test them. The 
 
 Decided on 2026-12-23: people can see live animals on the website without logging in, and search engines can list them.
 
-- It shows only `live` posts, through `/public/*` API routes with their own list of allowed fields: photos, animal, breed, sex, age, milk, price, description, whether a health paper exists, taluk, district and the date it went live.
+- It shows only `live` posts, through `/public/*` API routes with their own list of allowed fields: photos, animal, breed, sex, age, milk, price, description, whether a health paper exists, taluk, district, the date it went live and whether a broker posted it.
 - It never shows the seller's name or number, the village, or any map point, not even the approximate one.
 - Contacting a seller happens only in the app, after login.
 - A post that is sold, on hold or removed leaves the website within about a minute (up to 10 minutes if the API is down).
@@ -218,6 +236,7 @@ Posts and contacts are separate balances. Unused balance does not expire. A top-
 - At most 3 new-animal alerts per buyer per day; combine the rest. Send them only from 7 am to 8 pm India time.
 - Enquiry and visit messages go out at any time.
 - Remind sellers 3 days before a post goes on hold, and when it does.
+- Ask the seller if a live animal is still for sale, and tell them when the post is hidden because they did not answer.
 - Tell the seller when a post or its changes are approved or rejected (with the reason), and when an admin removes a post. It is in the in-app list at once; the push goes out from 7 am to 8 pm.
 - Messages are in the user's language and never contain a phone number or exact location.
 - Every push is also saved to the in-app list.
@@ -227,6 +246,7 @@ Posts and contacts are separate balances. Unused balance does not expire. A top-
 | Table | Purpose |
 | --- | --- |
 | `users`, `otp_requests`, `login_tries`, `refresh_tokens`, `free_grant_claims` | Accounts and login; claims store a keyed hash of the phone number |
+| `broker_sellers`, `broker_rejections` | A broker's private list of sellers; rejected brokers' numbers as keyed hashes |
 | `staff`, `audit_logs` | Admin accounts and a record of every admin action |
 | `states`, `districts`, `taluks`, `villages` | Location master list |
 | `animal_types`, `breeds`, `rejection_reasons` | Master data in Tamil and English |
@@ -249,10 +269,11 @@ Must have:
 | --- | --- |
 | Login | `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/pin/login`, `/auth/refresh`, `/auth/logout` |
 | Me | `GET`, `PATCH`, `DELETE /me`; `POST /me/pin`; `GET /me/listings`, `/me/enquiries`, `/me/credits`, `/me/orders`, `/me/favourites`, `/me/notifications` |
+| Brokers | `GET`, `POST /me/sellers`, `PATCH`, `DELETE /me/sellers/:id`; `POST /admin/users/:id/broker-reject`, `/broker-restore` |
 | Alerts | `POST /me/device-tokens`, `GET` and `PATCH /me/notification-settings`, `GET`, `POST`, `DELETE /me/alerts` |
 | Master data | `GET /master-data`, `GET /locations`, `GET /locations/search` |
 | Listings | `GET /listings`, `GET /listings/:id`, `POST /listings`, `PATCH /listings/:id`, `DELETE /listings/:id` (own draft) |
-| Listing actions | `POST /listings/:id/submit`, `/activate`, `/sold`, `/report` |
+| Listing actions | `POST /listings/:id/submit`, `/activate`, `/still-for-sale`, `/sold`, `/report` |
 | Media | `POST /media/upload-url`, `POST /media/complete` |
 | Public website | `GET /public/animals`, `/public/animals/:id`, `/public/groups`, `/public/sitemap` (no login) |
 | Contact | `POST /sellers/:id/unlock`, `POST /listings/:id/enquiries`, `POST /enquiries/:id/accept`, `/decline`, `GET /enquiries/:id/location` |

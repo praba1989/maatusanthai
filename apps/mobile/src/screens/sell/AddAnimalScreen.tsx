@@ -1,4 +1,4 @@
-import { theme } from '@maatusanthai/shared';
+import { formatRupees, theme } from '@maatusanthai/shared';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { useEffect, useRef, useState } from 'react';
 import { ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
@@ -10,14 +10,16 @@ import { ChipGroup } from '../../components/ChipGroup';
 import { PinMap } from '../../components/PinMap';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { Loading, OfflineBanner, useOnline } from '../../components/ScreenState';
+import { SellerPicker } from '../../components/SellerPicker';
 import { StepHeader } from '../../components/StepHeader';
 import { TextField } from '../../components/TextField';
 import { VillagePicker } from '../../components/VillagePicker';
 import { newId, useDrafts } from '../../drafts/DraftsProvider';
-import { isTooYoung, missingFields, type MissingField } from '../../drafts/fields';
+import { brokerPrice, isTooYoung, missingFields, type MissingField } from '../../drafts/fields';
+import { NO_LISTING_CHANGES } from '../../drafts/sync';
 import type { Draft, MediaKind } from '../../drafts/types';
 import { fill, useI18n } from '../../i18n';
-import { api, ApiFailure, unwrap } from '../../lib/api';
+import { api, ApiFailure, patch, unwrap } from '../../lib/api';
 import { deleteFile } from '../../lib/files';
 import { useMasterData } from '../../lib/masterData';
 import { pickMedia, type PickSource } from '../../lib/pickMedia';
@@ -57,6 +59,10 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
   if (!draft || master.query.isPending) return <Loading />;
   const current: Draft = draft;
   const step = current.step;
+  const isBroker = user?.account_type === 'broker';
+  // A price saved without the two amounts counts as the seller's price until the broker changes it.
+  const ownerPrice = current.ownerPrice || current.price;
+  const margin = current.margin ?? '';
   const set = (change: Partial<Draft>) => {
     setMessage(null);
     update(localId, (d) => ({ ...d, ...change }));
@@ -67,6 +73,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     if (code === 'animal_too_young') return app.add.tooYoung;
     if (code === 'phone_number_in_text') return app.add.descriptionHint;
     if (code === 'offline') return app.offlineSaved;
+    if (code === 'broker_rejected') return app.broker.errors.broker_rejected;
     return t.common.error;
   };
   const shown = message ?? (current.syncError ? reasonFor(current.syncError) : null);
@@ -85,6 +92,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
   function canLeave(n: number): string | null {
     const missing = missingFields(current);
     if (n === 1 && missing.includes('type')) return fill(app.add.missing, { fields: missingLabel.type });
+    if (n === 1 && isBroker && current.seller === undefined) return fill(app.add.missing, { fields: app.broker.whose });
     if (n === 2) {
       if (isTooYoung(current)) return app.add.tooYoung;
       const needed = missing.filter((m) => m === 'age' || m === 'price');
@@ -151,6 +159,33 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     if (media.path) await deleteFile(media.path);
   }
 
+  /** Saves the post for the broker alone: no approval, and buyers never see it. */
+  async function keepPrivate() {
+    if (!online) {
+      setMessage(app.offlineSaved);
+      return;
+    }
+    setBusy(true);
+    setMessage(null);
+    try {
+      await sync(localId, true);
+      const fresh = get(localId) ?? current;
+      if (fresh.syncError) throw new ApiFailure(400, fresh.syncError);
+      if (fresh.serverId === null || fresh.media.some((m) => m.state !== 'uploaded')) {
+        setMessage(fresh.media.some((m) => m.state === 'failed') ? app.add.uploadFailed : app.add.processing);
+        return;
+      }
+      await unwrap(api.PATCH('/listings/{listing_id}', { params: { path: { listing_id: fresh.serverId } }, body: patch(NO_LISTING_CHANGES, { is_private: true }) }));
+      await discard(localId);
+      void client.invalidateQueries({ queryKey: ['my-listings'] });
+      onDone();
+    } catch (failure) {
+      setMessage(reasonFor(failure instanceof ApiFailure ? failure.code : 'error'));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit() {
     if (!user?.alternate_phone_last4) {
       setMessage(app.add.needAlternate);
@@ -195,7 +230,11 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     }
   }
 
-  const allAgreed = DECLARATION_ITEMS.every((key) => agreed[key]);
+  const declarations = [
+    ...DECLARATION_ITEMS.map((key) => ({ key: key as string, label: app.add.declarationItems[key] })),
+    ...(isBroker && current.seller ? [{ key: 'ownerAgreed', label: app.broker.ownerAgreed }] : []),
+  ];
+  const allAgreed = declarations.every(({ key }) => agreed[key]);
   const milkKinds = ['cow', 'buffalo', 'goat'];
 
   return (
@@ -205,7 +244,27 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
       <ScrollView ref={scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <StepHeader step={step} title={app.add.stepTitles[STEP_KEYS[step - 1] ?? 'type']} />
 
-        {step === 1 && <AnimalTypePicker types={master.types} value={current.animalTypeId} onChange={(id) => set({ animalTypeId: id, breedId: null })} />}
+        {step === 1 && (
+          <>
+            {isBroker && !current.sellerFixed && (
+              <SellerPicker
+                value={current.seller}
+                onChange={(seller) =>
+                  set(
+                    seller === null
+                      ? { seller: null }
+                      : {
+                          seller: { id: seller.id, name: seller.name },
+                          // The animal is usually at the seller's place; step 4 can change it.
+                          ...(current.place ? {} : { place: { stateId: seller.state_id, districtId: seller.district_id, talukId: seller.taluk_id, villageId: seller.village_id, label: seller.place } }),
+                        },
+                  )
+                }
+              />
+            )}
+            <AnimalTypePicker types={master.types} value={current.animalTypeId} onChange={(id) => set({ animalTypeId: id, breedId: null })} />
+          </>
+        )}
 
         {step === 2 && (
           <>
@@ -228,7 +287,22 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
             {type && milkKinds.includes(type.code) && current.sex !== 'male' && (
               <TextField label={app.add.milk} value={current.milk} onChangeText={(v) => set({ milk: v.replace(/[^0-9.]/g, '').slice(0, 4) })} keyboardType="decimal-pad" />
             )}
-            <TextField label={app.add.price} hint={app.add.priceNegotiable} value={current.price} onChangeText={(v) => set({ price: v.replace(/\D/g, '').slice(0, 8) })} keyboardType="number-pad" testID="price" />
+            {isBroker ? (
+              <>
+                <View style={styles.pair}>
+                  <View style={styles.half}>
+                    <TextField label={app.broker.ownerPrice} value={ownerPrice} onChangeText={(v) => set(brokerPrice(v.replace(/\D/g, '').slice(0, 8), margin))} keyboardType="number-pad" testID="owner-price" />
+                  </View>
+                  <View style={styles.half}>
+                    <TextField label={app.broker.margin} value={margin} onChangeText={(v) => set(brokerPrice(ownerPrice, v.replace(/\D/g, '').slice(0, 8)))} keyboardType="number-pad" testID="margin" />
+                  </View>
+                </View>
+                <Text style={[text('label'), styles.muted]}>{app.broker.sumsHint}</Text>
+                {current.price !== '' && <Text style={text('heading', 'semibold')}>{fill(app.broker.total, { price: formatRupees(Number(current.price) * 100) })}</Text>}
+              </>
+            ) : (
+              <TextField label={app.add.price} hint={app.add.priceNegotiable} value={current.price} onChangeText={(v) => set({ price: v.replace(/\D/g, '').slice(0, 8), ownerPrice: '', margin: '' })} keyboardType="number-pad" testID="price" />
+            )}
             <TextField label={app.add.description} hint={app.add.descriptionHint} value={current.description} onChangeText={(v) => set({ description: v })} multiline maxLength={1000} />
           </>
         )}
@@ -248,7 +322,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
 
         {step === 4 && (
           <>
-            <VillagePicker label={app.profile.village} value={current.place} onChange={(place) => set({ place })} />
+            <VillagePicker label={current.seller ? app.broker.village : app.profile.village} value={current.place} onChange={(place) => set({ place })} />
             <PinMap value={current.point} onChange={(point) => set({ point })} />
           </>
         )}
@@ -256,10 +330,10 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
         {step === 5 && (
           <>
             <Text style={text('heading', 'semibold')}>{app.add.declaration}</Text>
-            {DECLARATION_ITEMS.map((key) => (
+            {declarations.map(({ key, label }) => (
               <View key={key} style={styles.declare}>
-                <Switch value={agreed[key] ?? false} onValueChange={(on) => setAgreed({ ...agreed, [key]: on })} accessibilityLabel={app.add.declarationItems[key]} trackColor={{ true: theme.color.primary, false: theme.color.border }} />
-                <Text style={[text('body'), styles.flex]}>{app.add.declarationItems[key]}</Text>
+                <Switch value={agreed[key] ?? false} onValueChange={(on) => setAgreed({ ...agreed, [key]: on })} accessibilityLabel={label} trackColor={{ true: theme.color.primary, false: theme.color.border }} />
+                <Text style={[text('body'), styles.flex]}>{label}</Text>
               </View>
             ))}
           </>
@@ -274,7 +348,16 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
         {step < 5 ? (
           <Button label={app.next} onPress={next} testID="next" />
         ) : (
-          <Button label={app.add.submit} onPress={() => void submit()} loading={busy} disabled={!allAgreed} testID="submit" />
+          <>
+            {isBroker && !current.sellerFixed && <Text style={[text('label'), styles.muted]}>{app.broker.publicHint}</Text>}
+            <Button label={app.add.submit} onPress={() => void submit()} loading={busy} disabled={!allAgreed} testID="submit" />
+            {isBroker && !current.sellerFixed && (
+              <>
+                <Text style={[text('label'), styles.muted]}>{app.broker.privateHint}</Text>
+                <Button label={app.broker.keepPrivate} variant="secondary" onPress={() => void keepPrivate()} disabled={busy} testID="keep-private" />
+              </>
+            )}
+          </>
         )}
       </ScrollView>
     </View>
@@ -285,9 +368,10 @@ const styles = StyleSheet.create({
   sources: { gap: theme.space[2], paddingLeft: theme.space[3] },
   screen: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[3] },
-  pair: { flexDirection: 'row', gap: theme.space[2] },
+  pair: { flexDirection: 'row', alignItems: 'flex-end', gap: theme.space[2] },
   half: { flex: 1 },
   declare: { flexDirection: 'row', alignItems: 'center', gap: theme.space[2], minHeight: theme.touchTarget },
   flex: { flex: 1 },
   message: { color: theme.color.danger },
+  muted: { color: theme.color.textMuted },
 });

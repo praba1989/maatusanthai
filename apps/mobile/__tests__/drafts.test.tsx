@@ -70,7 +70,7 @@ test('correcting a post shows the files it already has, so a bad photo can be re
   const listing = {
     id: 14, status: 'draft', animal_type_id: 1, breed_id: null, sex: 'male', age_months: 36, milk_litres_per_day: null, price_paise: 6000000, description: '',
     state_id: 1, district_id: 1, taluk_id: 1, village_id: 1, place: 'Bhavani', latitude: '11.2', longitude: '77.5', expires_at: null, days_left: null, rejection_reason: 'unclear_photos', rejection_note: '',
-    media: [photo], edit: null,
+    media: [photo], edit: null, broker_seller: null, owner_price_paise: null, margin_paise: null, is_private: false, sale_question: null,
   };
   const draft = draftFromListing('d', listing);
   expect(draft.media).toMatchObject([{ kind: 'photo', serverId: 5, remoteUrl: 'https://files.test/old', state: 'uploaded' }]);

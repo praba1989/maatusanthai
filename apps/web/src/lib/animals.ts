@@ -53,6 +53,7 @@ export function cardView(card: Card, types: AnimalType[], lang: Language): CardV
       ageText(card.age_months, lang),
       showSex ? sex : null,
       milk ? fill(t.animal.milk, { litres: milk }) : null,
+      card.by_broker ? t.animal.byBroker : null,
     ].filter((x): x is string => x !== null),
     place: taluk && taluk !== district ? `${taluk}, ${district}` : district,
   };

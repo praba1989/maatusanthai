@@ -30,16 +30,22 @@ router = Router(tags=["listings"])
 admin_router = Router(prefix="/admin", tags=["admin"])
 
 
-def _split(data: ListingFields) -> tuple[rules.Changes, int | None]:
+def _split(data: ListingFields) -> tuple[rules.Changes, int | None, service.BrokerPart]:
     raw = msgspec.structs.asdict(data)
     price = raw.pop("price_paise", None)
+    broker = service.BrokerPart(
+        seller_id=raw.pop("broker_seller_id"),
+        owner_price_paise=raw.pop("owner_price_paise"),
+        margin_paise=raw.pop("margin_paise"),
+        is_private=raw.pop("is_private"),
+    )
     changes = {k: v for k, v in raw.items() if k in data.__struct_fields__ and _was_sent(data, k)}
     if "milk_litres_per_day" in changes:
         # 0 clears the value.
         changes["milk_litres_per_day"] = Decimal(str(round(float(changes["milk_litres_per_day"]), 1))) or None
     if changes.get("breed_id") == 0:  # 0 means "not sure"
         changes["breed_id"] = None
-    return changes, price
+    return changes, price, broker
 
 
 def _was_sent(data: ListingFields, field: str) -> bool:
@@ -56,14 +62,14 @@ def _own(request: Request, listing_id: int) -> Listing:
 
 @router.post("/listings", status_code=201, **USER)
 def create_listing(request: Request, data: ListingFields) -> OwnListingOut:
-    changes, price = _split(data)
-    return own_listing_out(service.create(current_user(request), changes, price))
+    changes, price, broker = _split(data)
+    return own_listing_out(service.create(current_user(request), changes, price, broker))
 
 
 @router.patch("/listings/{listing_id}", **USER)
 def update_listing(request: Request, listing_id: int, data: ListingFields) -> OwnListingOut:
-    changes, price = _split(data)
-    return own_listing_out(service.update(current_user(request), listing_id, changes, price))
+    changes, price, broker = _split(data)
+    return own_listing_out(service.update(current_user(request), listing_id, changes, price, broker))
 
 
 @router.delete("/listings/{listing_id}", status_code=204, **USER)
@@ -76,7 +82,7 @@ def my_listings(request: Request, status: str | None = None) -> list[OwnListingO
     rows = (
         Listing.objects.filter(seller=current_user(request))
         .exclude(status=ListingStatus.REMOVED)
-        .select_related("seller", "village", "taluk", "district")
+        .select_related("seller", "broker_seller", "village", "taluk", "district")
     )
     if status:
         rows = rows.filter(status=status)
@@ -103,6 +109,11 @@ def cancel_edit(request: Request, listing_id: int) -> None:
 @router.post("/listings/{listing_id}/activate", **USER)
 def activate_listing(request: Request, listing_id: int) -> OwnListingOut:
     return own_listing_out(service.activate(current_user(request), listing_id))
+
+
+@router.post("/listings/{listing_id}/still-for-sale", **USER)
+def still_for_sale(request: Request, listing_id: int) -> OwnListingOut:
+    return own_listing_out(service.confirm_for_sale(current_user(request), listing_id))
 
 
 @router.post("/listings/{listing_id}/sold", **USER)

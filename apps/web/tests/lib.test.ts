@@ -43,12 +43,13 @@ describe('animal card', () => {
   ];
   const card: Card = {
     id: 3, animal_type_id: 1, breed_id: 9, sex: 'female', age_months: 40, milk_litres_per_day: '8.0', price_paise: 6_500_000,
-    district_id: 1, taluk_en: 'Bhavani', taluk_ta: 'பவானி', district_en: 'Erode', district_ta: 'ஈரோடு', photo: null,
+    district_id: 1, taluk_en: 'Bhavani', taluk_ta: 'பவானி', district_en: 'Erode', district_ta: 'ஈரோடு', photo: null, by_broker: false,
   };
   it('shows breed, price, age, milk and place', () => {
     const view = cardView(card, types, 'en');
     expect(view).toMatchObject({ name: 'Gir cow', price: '₹65,000', place: 'Bhavani, Erode' });
     expect(view.facts).toEqual(['3 years old', '8 litres a day']);
+    expect(cardView({ ...card, by_broker: true }, types, 'en').facts).toContain('Sold by a broker');
     expect(cardView(card, types, 'ta').place).toBe('பவானி, ஈரோடு');
   });
   it('copes with missing details and does not repeat a place name', () => {

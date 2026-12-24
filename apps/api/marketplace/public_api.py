@@ -1,7 +1,8 @@
 """Live animals for the public website. No login, so these answers can be read and copied by anyone.
 
 They hold less than the app shows: the taluk and district, but no village, no map point, and nothing
-about the seller. Add a field here only if PLAN.md allows it for people who are not logged in.
+about the seller except whether a broker posted the animal. Add a field here only if PLAN.md allows it
+for people who are not logged in.
 """
 
 from decimal import Decimal
@@ -12,6 +13,7 @@ from django_bolt import Router
 from django_bolt.auth import AllowAny
 from django_bolt.middleware import rate_limit
 
+from accounts.models import AccountType
 from core.errors import ApiError
 from core.ratelimits import burst, rps
 from listings.models import Listing, MediaKind, MediaStatus
@@ -37,6 +39,7 @@ class PublicCard(msgspec.Struct):
     district_en: str
     district_ta: str
     photo: Photo | None
+    by_broker: bool
 
 
 class PublicPage(msgspec.Struct):
@@ -85,6 +88,7 @@ def _card(listing: Listing, photos: list[Photo]) -> PublicCard:
         district_en=district.name_en if district else "",
         district_ta=district.name_ta if district else "",
         photo=photos[0] if photos else None,
+        by_broker=listing.seller.account_type == AccountType.BROKER,
     )
 
 

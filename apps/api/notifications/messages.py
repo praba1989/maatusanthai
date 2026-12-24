@@ -33,6 +33,23 @@ TEXT: dict[str, dict[str, tuple[str, str]]] = {
         "ta": ("பதிவு நிறுத்தி வைக்கப்பட்டது", "உங்கள் {animal} பதிவு 30 நாள் முடிந்தது. மீண்டும் இயக்கலாம்."),
         "en": ("Post on hold", "Your {animal} post finished its 30 days. You can activate it again."),
     },
+    "sale_question": {
+        "ta": (
+            "இன்னும் விற்பனைக்கு உள்ளதா?",
+            "உங்கள் {animal} பதிவு: 2 நாளில் பதில் சொல்லுங்கள். இல்லையென்றால் பதிவு மறைக்கப்படும்.",
+        ),
+        "en": ("Still for sale?", "Your {animal} post: please answer within 2 days, or it will be hidden."),
+    },
+    "sale_hidden": {
+        "ta": (
+            "பதிவு மறைக்கப்பட்டது",
+            "உங்கள் {animal} பதிவுக்குப் பதில் வரவில்லை. இன்னும் விற்பனைக்கு என்றால் மீண்டும் காட்டலாம், இலவசம்.",
+        ),
+        "en": (
+            "Post hidden",
+            "We got no answer about your {animal} post. If it is still for sale, show it again for free.",
+        ),
+    },
     "post_approved": {
         "ta": ("பதிவு ஏற்கப்பட்டது", "உங்கள் {animal} பதிவு இப்போது வாங்குபவர்களுக்குத் தெரியும்."),
         "en": ("Post approved", "Buyers can now see your {animal} post."),
@@ -63,6 +80,20 @@ TEXT: dict[str, dict[str, tuple[str, str]]] = {
     "changes_rejected": {
         "ta": ("மாற்றங்கள் ஏற்கப்படவில்லை", "{animal}: {reason}. உங்கள் பழைய விவரங்கள் அப்படியே உள்ளன."),
         "en": ("Changes not approved", "{animal}: {reason}. Your earlier details are unchanged."),
+    },
+    "broker_rejected": {
+        "ta": (
+            "தரகர் கணக்கு நிறுத்தப்பட்டது",
+            "எங்கள் குழு உங்கள் தரகர் கணக்கை ஏற்கவில்லை. உங்கள் பதிவுகள் வாங்குபவர்களுக்குத் தெரியாது.",
+        ),
+        "en": (
+            "Broker account stopped",
+            "Our team did not accept your broker account. Buyers cannot see your posts.",
+        ),
+    },
+    "broker_restored": {
+        "ta": ("தரகர் கணக்கு மீண்டும் இயங்குகிறது", "உங்கள் பதிவுகள் மீண்டும் வாங்குபவர்களுக்குத் தெரியும்."),
+        "en": ("Broker account active again", "Buyers can see your live posts again."),
     },
 }
 

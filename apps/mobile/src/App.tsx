@@ -29,6 +29,7 @@ import { ProfileScreen } from './screens/common/ProfileScreen';
 import { HomeScreen } from './screens/HomeScreen';
 import { PreviewScreen } from './screens/PreviewScreen';
 import { AddAnimalScreen } from './screens/sell/AddAnimalScreen';
+import { SellersScreen } from './screens/sell/SellersScreen';
 import { useViewMode, ViewModeProvider } from './viewMode';
 
 export type RootStackParamList = {
@@ -43,6 +44,7 @@ export type RootStackParamList = {
   NotificationSettings: undefined;
   Plans: undefined;
   Profile: undefined;
+  Sellers: undefined;
   Preview: undefined;
 };
 
@@ -115,6 +117,7 @@ function FiltersRoute({ navigation: nav }: Props<'Filters'>) {
 }
 
 function SignedIn() {
+  const { user } = useAuth();
   const { mode, setMode } = useViewMode();
   const { app } = useI18n();
   const go = useCallback(
@@ -165,6 +168,7 @@ function SignedIn() {
                       nav.popToTop();
                     },
                   },
+                  ...(user?.account_type === 'broker' ? [{ label: app.broker.title, icon: 'user' as const, onPress: () => nav.navigate('Sellers') }] : []),
                   { label: app.buy.favourites, icon: 'heart', onPress: () => nav.navigate('Favourites') },
                   { label: app.enquiries.title, icon: 'chat', onPress: () => nav.navigate('Enquiries', { role: mode === 'sell' ? 'seller' : 'buyer' }) },
                   { label: app.notifications.title, icon: 'bell', onPress: () => nav.navigate('Notifications') },
@@ -174,6 +178,7 @@ function SignedIn() {
             </WithNav>
           )}
         </Stack.Screen>
+        <Stack.Screen name="Sellers">{({ navigation: nav }) => <SellersScreen onBack={nav.goBack} />}</Stack.Screen>
         <Stack.Screen name="Preview">{({ navigation: nav }) => <PreviewScreen onBack={nav.goBack} />}</Stack.Screen>
       </Stack.Navigator>
     </NavigationContainer>

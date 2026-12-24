@@ -490,6 +490,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{user_id}/broker-reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_reject_broker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/users/{user_id}/broker-restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_restore_broker"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/logout": {
         parameters: {
             query?: never;
@@ -778,6 +810,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/listings/{listing_id}/still-for-sale": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_still_for_sale"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/listings/{listing_id}/submit": {
         parameters: {
             query?: never;
@@ -1054,6 +1102,38 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/sellers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_my_sellers"];
+        put?: never;
+        post: operations["post_add_seller"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/sellers/{seller_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete: operations["delete_remove_seller"];
+        options?: never;
+        head?: never;
+        patch: operations["patch_update_seller"];
+        trace?: never;
+    };
     "/media/complete": {
         parameters: {
             query?: never;
@@ -1252,6 +1332,7 @@ export interface components {
             longitude: string | null;
             media: components["schemas"]["AdminMedia"][];
             milk_litres_per_day: string | null;
+            owner: components["schemas"]["AnimalOwner"] | null;
             pending_edit: {
                 [key: string]: Record<string, never>;
             } | null;
@@ -1315,6 +1396,17 @@ export interface components {
             status: string;
             unlock_id: number | null;
         };
+        /**
+         * AnimalOwner
+         * @description The person a broker posted for. Staff may call them to check the post.
+         */
+        AnimalOwner: {
+            agreed_at: string;
+            maybe_same_animal: number[];
+            name: string;
+            phone: string;
+            village: string;
+        };
         /** AnimalTypeIn */
         AnimalTypeIn: {
             /** @default null */
@@ -1371,12 +1463,54 @@ export interface components {
             /** @default null */
             sort_order: number | null;
         };
+        /** BrokerDecisionOut */
+        BrokerDecisionOut: {
+            broker_rejected: boolean;
+            user_id: number;
+        };
+        /** BrokerSellerIn */
+        BrokerSellerIn: {
+            consent: boolean;
+            name: string;
+            phone: string;
+            village_id: number;
+        };
+        /**
+         * BrokerSellerOut
+         * @description Only for the broker who entered these details.
+         */
+        BrokerSellerOut: {
+            district_id: number;
+            id: number;
+            name: string;
+            open_posts: number;
+            phone: string;
+            place: string;
+            state_id: number;
+            taluk_id: number;
+            village_id: number;
+        };
+        /** BrokerSellerPatchIn */
+        BrokerSellerPatchIn: {
+            /** @default null */
+            name: string | null;
+            /** @default null */
+            phone: string | null;
+            /** @default null */
+            village_id: number | null;
+        };
+        /** BrokerSellerRef */
+        BrokerSellerRef: {
+            id: number;
+            name: string;
+        };
         /** CardOut */
         CardOut: {
             age_months: number | null;
             animal_type_id: number;
             approx_point: components["schemas"]["Point"] | null;
             breed_id: number | null;
+            by_broker: boolean;
             distance_km: number | null;
             district: string;
             id: number;
@@ -1500,15 +1634,23 @@ export interface components {
             /** @default null */
             breed_id: number | null;
             /** @default null */
+            broker_seller_id: number | null;
+            /** @default null */
             description: string | null;
             /** @default null */
             district_id: number | null;
+            /** @default null */
+            is_private: boolean | null;
             /** @default null */
             latitude: string | null;
             /** @default null */
             longitude: string | null;
             /** @default null */
+            margin_paise: number | null;
+            /** @default null */
             milk_litres_per_day: number | null;
+            /** @default null */
+            owner_price_paise: number | null;
             /** @default null */
             price_paise: number | null;
             /** @default null */
@@ -1581,6 +1723,7 @@ export interface components {
         MeOut: {
             account_type: string;
             alternate_phone_last4: string;
+            broker_rejected: boolean;
             district: components["schemas"]["PlaceRef"] | null;
             has_pin: boolean;
             id: number;
@@ -1595,7 +1738,7 @@ export interface components {
         /** MePatchIn */
         MePatchIn: {
             /** @default null */
-            account_type: ("farmer" | "trader") | null;
+            account_type: ("broker" | "farmer" | "trader") | null;
             /** @default null */
             alternate_phone: string | null;
             /** @default null */
@@ -1674,20 +1817,25 @@ export interface components {
             age_months: number | null;
             animal_type_id: number;
             breed_id: number | null;
+            broker_seller: components["schemas"]["BrokerSellerRef"] | null;
             days_left: number | null;
             description: string;
             district_id: number | null;
             edit: components["schemas"]["EditOut"] | null;
             expires_at: string | null;
             id: number;
+            is_private: boolean;
             latitude: string | null;
             longitude: string | null;
+            margin_paise: number | null;
             media: components["schemas"]["MediaOut"][];
             milk_litres_per_day: string | null;
+            owner_price_paise: number | null;
             place: string;
             price_paise: number | null;
             rejection_note: string;
             rejection_reason: string | null;
+            sale_question: string | null;
             sex: string;
             state_id: number | null;
             status: string;
@@ -1802,6 +1950,7 @@ export interface components {
             age_months: number | null;
             animal_type_id: number;
             breed_id: number | null;
+            by_broker: boolean;
             district_en: string;
             district_id: number | null;
             district_ta: string;
@@ -1926,6 +2075,7 @@ export interface components {
         /** SellerHistory */
         SellerHistory: {
             account_type: string;
+            broker_rejected: boolean;
             member_since: string;
             name: string;
             phone_last4: string;
@@ -2024,6 +2174,7 @@ export interface components {
         /** UserRow */
         UserRow: {
             account_type: string;
+            broker_rejected: boolean;
             created_at: string;
             deleted: boolean;
             district: string | null;
@@ -3662,6 +3813,8 @@ export interface operations {
             query?: {
                 /** @description Parameter q */
                 q?: string;
+                /** @description Parameter account_type */
+                account_type?: "farmer" | "trader" | "broker";
                 /** @description Parameter cursor */
                 cursor?: number;
                 /** @description Parameter limit */
@@ -3680,6 +3833,98 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserPage"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - A guard of the route denies the user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_reject_broker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter user_id */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerDecisionOut"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - A guard of the route denies the user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_restore_broker: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter user_id */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerDecisionOut"];
                 };
             };
             /** @description Unauthorized - The request has no valid credential */
@@ -4554,6 +4799,45 @@ export interface operations {
             };
         };
     };
+    post_still_for_sale: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter listing_id */
+                listing_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OwnListingOut"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     post_submit_listing: {
         parameters: {
             query?: never;
@@ -5242,6 +5526,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_my_sellers: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerSellerOut"][];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_add_seller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Request body for data */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrokerSellerIn"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerSellerOut"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_remove_seller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter seller_id */
+                seller_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null;
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    patch_update_seller: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter seller_id */
+                seller_id: number;
+            };
+            cookie?: never;
+        };
+        /** @description Request body for data */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BrokerSellerPatchIn"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BrokerSellerOut"];
                 };
             };
             /** @description Unauthorized - The request has no valid credential */

@@ -1,6 +1,7 @@
 """Post actions. Business rules live here; routes only call these functions."""
 
 import functools
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from decimal import Decimal
 
@@ -8,6 +9,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from accounts import brokers
 from accounts.models import Staff, User
 from billing import credits
 from billing.models import AppSettings, CreditKind, LedgerReason
@@ -15,6 +17,7 @@ from catalog.models import RejectionReason
 from core.errors import ApiError, JsonValue
 from listings import rules
 from listings.models import (
+    BUYERS_SEE,
     ActorType,
     EditStatus,
     Listing,
@@ -82,7 +85,64 @@ def _validate_changes(listing: Listing, changes: rules.Changes) -> None:
         rules.check_point(Decimal(str(changes["latitude"])), Decimal(str(changes["longitude"])))
 
 
-def create(user: User, changes: rules.Changes, price_paise: int | None) -> Listing:
+@dataclass(frozen=True)
+class BrokerPart:
+    """What only a broker can set on a post. None: not sent."""
+
+    seller_id: int | None = None
+    owner_price_paise: int | None = None
+    margin_paise: int | None = None
+    is_private: bool | None = None
+
+
+NO_BROKER_PART = BrokerPart()
+
+
+def _apply_broker_part(listing: Listing, user: User, price_paise: int | None, part: BrokerPart) -> None:
+    if part.seller_id is not None:
+        _link_seller(listing, user, part.seller_id)
+    if part.is_private is not None and part.is_private != listing.is_private:
+        if part.is_private:
+            brokers.check_broker(user)
+            if listing.status not in (S.DRAFT, S.LIVE):
+                raise ApiError(409, "not_private_now", "This post cannot be made private now")
+        listing.is_private = part.is_private
+        _still_for_sale(listing, timezone.now())  # they just decided about this post
+    if part.owner_price_paise is None and part.margin_paise is None:
+        if price_paise is not None:
+            # A plain price replaces the sums, so they can never disagree with the price buyers see.
+            listing.owner_price_paise = listing.margin_paise = None
+        return
+    brokers.check_broker(user)
+    if price_paise is not None:
+        raise ApiError(400, "price_conflict", "Send the price, or the owner's price and the margin")
+    owner = listing.owner_price_paise if part.owner_price_paise is None else part.owner_price_paise
+    margin = (listing.margin_paise or 0) if part.margin_paise is None else part.margin_paise
+    if owner is None:
+        raise ApiError(400, "owner_price_required", "Enter the owner's price")
+    if owner + margin > rules.MAX_PRICE_PAISE:
+        raise ApiError(400, "invalid_price", "The price is too high")
+    listing.owner_price_paise, listing.margin_paise = owner, margin
+    listing.price_paise = owner + margin
+
+
+def _link_seller(listing: Listing, user: User, broker_seller_id: int) -> None:
+    """Brokers choose whose animal it is, before the post is approved. 0 means their own animal."""
+    if broker_seller_id == (listing.broker_seller_id or 0):
+        return
+    if listing.status != S.DRAFT:
+        raise ApiError(409, "seller_not_changeable", "The seller of this post cannot be changed now")
+    if broker_seller_id == 0:
+        listing.broker_seller = None
+        return
+    brokers.check_broker(user)
+    listing.broker_seller = brokers.lock_seller(user, broker_seller_id)
+
+
+def create(
+    user: User, changes: rules.Changes, price_paise: int | None, broker: BrokerPart = NO_BROKER_PART
+) -> Listing:
+    brokers.check_not_rejected(user)
     if "animal_type_id" not in changes:
         raise ApiError(400, "invalid_animal_type", "Choose an animal type")
     listing = Listing(seller=user, animal_type_id=rules.as_id(changes["animal_type_id"], "animal_type_id"))
@@ -90,7 +150,9 @@ def create(user: User, changes: rules.Changes, price_paise: int | None) -> Listi
     for field, value in changes.items():
         setattr(listing, field, value)
     listing.price_paise = price_paise
-    listing.save()
+    with transaction.atomic():
+        _apply_broker_part(listing, user, price_paise, broker)
+        listing.save()
     return listing
 
 
@@ -102,7 +164,13 @@ def _open_edit(listing: Listing) -> ListingEdit | None:
     )
 
 
-def update(user: User, listing_id: int, changes: rules.Changes, price_paise: int | None) -> Listing:
+def update(
+    user: User,
+    listing_id: int,
+    changes: rules.Changes,
+    price_paise: int | None,
+    broker: BrokerPart = NO_BROKER_PART,
+) -> Listing:
     """Draft posts change directly. Approved posts collect detail changes in an edit draft.
 
     A price change never needs approval.
@@ -117,6 +185,7 @@ def update(user: User, listing_id: int, changes: rules.Changes, price_paise: int
             if price_paise <= 0:
                 raise ApiError(400, "invalid_price", "Enter a price")
             listing.price_paise = price_paise
+        _apply_broker_part(listing, user, price_paise, broker)
         if changes:
             _validate_changes(listing, changes)
             if listing.status == S.DRAFT:
@@ -180,6 +249,7 @@ def _visible_photos(listing: Listing) -> int:
 
 def submit(user: User, listing_id: int, declaration_version: str) -> Listing:
     """Sends a draft for approval, or sends the changes of an approved post."""
+    brokers.check_not_rejected(user)
     with transaction.atomic():
         listing = lock_own(user, listing_id)
         if declaration_version != settings.DECLARATION_VERSION:
@@ -196,6 +266,7 @@ def submit(user: User, listing_id: int, declaration_version: str) -> Listing:
             listing.submitted_at = timezone.now()
             listing.rejection_reason = None
             listing.rejection_note = ""
+            listing.is_private = False  # sending a post for approval means buyers should see it
             transition(listing, S.PENDING, _user_actor(user))
             return listing
         edit = _open_edit(listing)
@@ -259,9 +330,16 @@ def _has_post(listing: Listing) -> bool:
     return not AppSettings.load().payments_on or credits.balance_of(listing.seller, CreditKind.POST) > 0
 
 
+def _still_for_sale(listing: Listing, now: datetime) -> None:
+    """The seller said so, or the post just went live: ask again in a week. The caller saves."""
+    listing.available_at = now
+    listing.asked_at = listing.hidden_at = None
+
+
 def _go_live_first_time(listing: Listing, actor: Actor, now: datetime) -> None:
     _use_post(listing, LedgerReason.POST_LIVE, f"post_live:{listing.pk}")
     listing.first_live_at = now
+    _still_for_sale(listing, now)
     listing.expires_at = now + timedelta(days=rules.POST_DAYS)
     transition(listing, S.LIVE, actor)
     from listings import media_service
@@ -309,6 +387,8 @@ def approve(staff: Staff, listing_id: int) -> Listing:
     actor = _staff_actor(staff)
     with transaction.atomic():
         listing = lock(listing_id)
+        if listing.seller.broker_rejected_at is not None:
+            raise ApiError(409, "broker_rejected", "This broker is rejected, so their posts cannot go live")
         edit = (
             ListingEdit.objects.select_for_update().filter(listing=listing, status=EditStatus.PENDING).first()
         )
@@ -379,6 +459,7 @@ def reject(staff: Staff, listing_id: int, reason_id: int, note: str = "") -> Lis
 
 def activate(user: User, listing_id: int) -> Listing:
     """Puts an on-hold or awaiting-plan post live. Uses one post and starts 30 new days."""
+    brokers.check_not_rejected(user)
     now = timezone.now()
     actor = _user_actor(user)
     with transaction.atomic():
@@ -399,6 +480,8 @@ def activate(user: User, listing_id: int) -> Listing:
         hold_key = listing.on_hold_at.isoformat() if listing.on_hold_at else "none"
         _use_post(listing, LedgerReason.POST_ACTIVATE, f"post_activate:{listing.pk}:{hold_key}")
         listing.expires_at = now + timedelta(days=rules.POST_DAYS)
+        listing.is_private = False
+        _still_for_sale(listing, now)
         transition(listing, S.LIVE, actor, note="activated")
         from listings import media_service
 
@@ -412,11 +495,27 @@ def _cancel_open_edits(listing: Listing) -> None:
     )
 
 
+def confirm_for_sale(user: User, listing_id: int) -> Listing:
+    """The seller answers "still for sale". A hidden post is shown again. Uses no post."""
+    with transaction.atomic():
+        listing = lock_own(user, listing_id)
+        if listing.status != S.LIVE:
+            raise ApiError(409, "invalid_status_change", "This post is not live", {"status": listing.status})
+        if listing.asked_at is not None:  # pressing the button twice is fine
+            _still_for_sale(listing, timezone.now())
+            listing.save(update_fields=["available_at", "asked_at", "hidden_at", "updated_at"])
+        return listing
+
+
 def mark_sold(user: User, listing_id: int) -> Listing:
     with transaction.atomic():
         listing = lock_own(user, listing_id)
         if listing.status == S.SOLD:
             return listing  # pressing the button twice is fine
+        if listing.status == S.DRAFT and not listing.is_private:
+            raise ApiError(
+                409, "invalid_status_change", "An unfinished post cannot be sold", {"status": listing.status}
+            )
         _cancel_open_edits(listing)
         transition(listing, S.SOLD, _user_actor(user))
         return listing
@@ -504,3 +603,41 @@ def run_expiry(now: datetime | None = None) -> dict[str, int]:
                 transition(listing, S.CLOSED, Actor.system(), note="90 days on hold")
                 moved["closed"] += 1
     return moved
+
+
+def _tell_later(event: str, listing_id: int) -> None:
+    from notifications import events
+
+    transaction.on_commit(functools.partial(events.sale_question, listing_id, event))
+
+
+def ask_still_for_sale(now: datetime | None = None) -> dict[str, int]:
+    """Asks a week after the last answer; hides posts with no answer in 2 days. Safe to run twice."""
+    from notifications.service import in_alert_window
+
+    now = now or timezone.now()
+    done = {"asked": 0, "hidden": 0}
+    shown = Listing.objects.filter(BUYERS_SEE, expires_at__gt=now)
+    # Hidden first, so a question always gets its full 2 days, also after the worker was down.
+    late = shown.filter(asked_at__lte=now - timedelta(days=rules.HIDE_AFTER_DAYS))
+    for listing_id in list(late.values_list("pk", flat=True)):
+        with transaction.atomic():
+            # The filter runs again under the lock: the seller may have answered meanwhile.
+            row = late.select_for_update(of=("self",), skip_locked=True).filter(pk=listing_id).first()
+            if row is not None:
+                row.hidden_at = now
+                row.save(update_fields=["hidden_at", "updated_at"])
+                done["hidden"] += 1
+                _tell_later("sale_hidden", listing_id)
+    if not in_alert_window(now):
+        return done  # ask only when the push can go out, so the night does not eat into the 2 days
+    due = shown.filter(asked_at__isnull=True, available_at__lte=now - timedelta(days=rules.ASK_AFTER_DAYS))
+    for listing_id in list(due.values_list("pk", flat=True)):
+        with transaction.atomic():
+            row = due.select_for_update(of=("self",), skip_locked=True).filter(pk=listing_id).first()
+            if row is not None:
+                row.asked_at = now
+                row.save(update_fields=["asked_at", "updated_at"])
+                done["asked"] += 1
+                _tell_later("sale_question", listing_id)
+    return done

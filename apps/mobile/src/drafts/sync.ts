@@ -6,15 +6,19 @@ import type { Draft, DraftMedia } from './types';
 type Fields = Schemas['ListingFields'];
 
 // The server treats null as "not sent", so unsent fields are null.
-const NO_FIELDS: Fields = {
+export const NO_LISTING_CHANGES: Fields = {
   age_months: null,
   animal_type_id: null,
   breed_id: null,
+  broker_seller_id: null,
   description: null,
   district_id: null,
+  is_private: null,
   latitude: null,
   longitude: null,
+  margin_paise: null,
   milk_litres_per_day: null,
+  owner_price_paise: null,
   price_paise: null,
   sex: null,
   state_id: null,
@@ -32,7 +36,7 @@ export async function syncDraft(draft: Draft, update: Update, retryFailed = fals
   let serverId = draft.serverId;
   try {
     const changes = changedFields(draft);
-    const body = patch(NO_FIELDS, changes as Partial<Fields>);
+    const body = patch(NO_LISTING_CHANGES, changes as Partial<Fields>);
     if (serverId === null) {
       if (draft.animalTypeId === null) return; // nothing to create yet
       const created = await unwrap(api.POST('/listings', { body }));

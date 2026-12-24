@@ -34,3 +34,15 @@ def visit_decided(enquiry_id: int) -> None:
     from notifications import tasks
 
     tasks.visit_decided.delay(enquiry_id)
+
+
+def broker_decided(user_id: int, kind: str, key: str) -> None:
+    from notifications import tasks
+
+    tasks.broker_decided.delay(user_id, kind, key)
+
+
+def sale_question(listing_id: int, kind: str) -> None:
+    from notifications import tasks
+
+    tasks.sale_question.delay(listing_id, kind)

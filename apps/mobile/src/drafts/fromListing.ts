@@ -36,6 +36,9 @@ export function draftFromListing(localId: string, listing: Schemas['OwnListingOu
     ageMonths: listing.age_months === null ? '' : String(months % 12),
     milk: listing.milk_litres_per_day ?? '',
     price: listing.price_paise === null ? '' : String(Math.round(listing.price_paise / 100)),
+    ...(listing.owner_price_paise === null ? {} : { ownerPrice: String(Math.round(listing.owner_price_paise / 100)), margin: String(Math.round((listing.margin_paise ?? 0) / 100)) }),
+    seller: listing.broker_seller,
+    sellerFixed: listing.status !== 'draft',
     description: listing.description,
     place:
       listing.state_id && listing.district_id && listing.taluk_id && listing.village_id

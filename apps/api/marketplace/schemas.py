@@ -31,6 +31,7 @@ class CardOut(msgspec.Struct):
     photo: Photo | None
     is_own: bool
     is_favourite: bool
+    by_broker: bool  # posted by a broker, who is the contact for this animal
 
 
 class SearchPage(msgspec.Struct):

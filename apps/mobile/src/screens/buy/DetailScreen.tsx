@@ -16,6 +16,7 @@ import { PriceTag } from '../../components/PriceTag';
 import { RoundButton } from '../../components/RoundButton';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
+import { StatusChip } from '../../components/StatusChip';
 import { TextField } from '../../components/TextField';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
@@ -147,7 +148,7 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
   }
 
   // The server keeps the name back until the buyer has this contact.
-  const sellerName = d.seller.name ?? (d.seller.account_type === 'trader' ? app.profile.trader : app.profile.farmer);
+  const sellerName = d.seller.name ?? (card.by_broker ? app.broker.label : d.seller.account_type === 'trader' ? app.profile.trader : app.profile.farmer);
   const visitCosts = d.contacts_left !== null && !d.seller.unlocked;
 
   const facts: { icon: IconName; label: string; value: string }[] = [];
@@ -235,6 +236,7 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
             <View style={styles.flex}>
               <Text style={[text('label'), styles.muted]}>{app.detail.seller}</Text>
               <Text style={text('heading', 'semibold')}>{sellerName}</Text>
+              {card.by_broker && d.seller.name !== null && <StatusChip status="sold" label={app.broker.label} />}
               <Text style={[text('label'), styles.muted]}>{fill(app.detail.memberSince, { date: new Date(d.seller.member_since).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', month: 'short', year: 'numeric' }) })}</Text>
             </View>
           </View>

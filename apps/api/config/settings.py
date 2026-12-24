@@ -134,6 +134,7 @@ CELERY_TIMEZONE = "UTC"
 CELERY_TASK_ALWAYS_EAGER = TESTING
 CELERY_BEAT_SCHEDULE = {
     "listings-expiry": {"task": "listings.run_expiry", "schedule": 15 * 60},
+    "listings-still-for-sale": {"task": "listings.ask_still_for_sale", "schedule": 15 * 60},
     "listings-cleanup-uploads": {"task": "listings.cleanup_stale_uploads", "schedule": 60 * 60},
     # Sunday 23:30 in India is Sunday 18:00 UTC.
     "listings-cleanup-ended": {

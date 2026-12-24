@@ -62,6 +62,7 @@ export const en = {
     milk: '{litres} litres a day',
     noPrice: 'Ask for the price',
     noPhoto: 'No photo',
+    byBroker: 'Sold by a broker',
   },
   home: {
     title: 'Buy and sell cows, bulls, buffaloes, goats and sheep in Tamil Nadu',
@@ -352,7 +353,8 @@ export const en = {
         {
           heading: 'What we collect in the app',
           body: [
-            'Your mobile number, a second number if you sell, your name, whether you are a farmer or a trader, and your village.',
+            'Your mobile number, a second number if you sell, your name, whether you are a farmer, a trader or a broker, and your village.',
+            'If you are a broker: the name, mobile number and village of the people you sell for. You may add a person only if they agreed. Only you and our staff see these details, and they are deleted when you remove the person or your account.',
             'The posts you make: photos, video, details, price, health papers and the place of the animal.',
             'Your enquiries, saved animals, reports and purchases.',
             'If you allow messages, a code from your phone that lets us send them.',

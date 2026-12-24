@@ -24,13 +24,16 @@ export interface ProfileLink {
   onPress: () => void;
 }
 
+const ACCOUNT_TYPES = ['farmer', 'trader', 'broker'] as const;
+type AccountType = (typeof ACCOUNT_TYPES)[number];
+
 /** First-time setup (setup = true) and later edits of the user's details. */
 export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { setup?: boolean; onBack?: () => void; onPlans?: () => void; links?: ProfileLink[] }) {
   const { app, t, language, setLanguage } = useI18n();
   const { user, setUser, signOut } = useAuth();
   const client = useQueryClient();
   const [name, setName] = useState(user?.name ?? '');
-  const [accountType, setAccountType] = useState<'farmer' | 'trader' | null>(user?.account_type === 'trader' ? 'trader' : user?.account_type === 'farmer' ? 'farmer' : null);
+  const [accountType, setAccountType] = useState<AccountType | null>(ACCOUNT_TYPES.find((type) => type === user?.account_type) ?? null);
   const [place, setPlace] = useState<DraftPlace | null>(null);
   const [alternate, setAlternate] = useState('');
   const [error, setError] = useState<string | null>(null);
@@ -39,6 +42,8 @@ export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { 
   const [confirmDelete, setConfirmDelete] = useState(false);
   const credits = useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/products', { params: { query: {} } })), enabled: !setup });
 
+  const typeName: Record<AccountType, string> = { farmer: app.profile.farmer, trader: app.profile.trader, broker: app.broker.label };
+  const savedType = ACCOUNT_TYPES.find((type) => type === user?.account_type) ?? 'farmer';
   const currentPlace = user?.village ? (language === 'ta' ? user.village.name_ta : user.village.name_en) : null;
 
   /** The words change at once. The server is told too, because it writes messages and place names in this language. */
@@ -68,6 +73,7 @@ export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { 
     } catch (failure) {
       if (failure instanceof ApiFailure && failure.code === 'alternate_phone_same') setError(app.profile.alternateSame);
       else if (failure instanceof ApiFailure && failure.code === 'invalid_alternate_phone') setError(app.login.errors.invalid_phone);
+      else if (failure instanceof ApiFailure && failure.code === 'broker_has_posts') setError(app.broker.errors.broker_has_posts);
       else setError(failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : t.common.error);
     } finally {
       setBusy(false);
@@ -99,7 +105,7 @@ export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { 
                 <View style={styles.flex}>
                   <Text style={[text('heading', 'semibold'), styles.white]}>{user.name}</Text>
                   <Text style={[text('label'), styles.white]}>{fill(app.profile.loginNumber, { last4: user.phone_last4 })}</Text>
-                  <Text style={[text('label'), styles.white]}>{[user.account_type === 'trader' ? app.profile.trader : app.profile.farmer, currentPlace].filter(Boolean).join(' · ')}</Text>
+                  <Text style={[text('label'), styles.white]}>{[typeName[savedType], currentPlace].filter(Boolean).join(' · ')}</Text>
                 </View>
               </View>
               {credits.data && (
@@ -123,7 +129,7 @@ export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { 
         )}
         <TextField label={app.profile.name} value={name} onChangeText={setName} maxLength={80} testID="name" />
         <Text style={text('label', 'semibold')}>{app.profile.accountType}</Text>
-        <ChipGroup options={[{ value: 'farmer' as const, label: app.profile.farmer }, { value: 'trader' as const, label: app.profile.trader }]} value={accountType} onChange={setAccountType} />
+        <ChipGroup options={ACCOUNT_TYPES.map((value) => ({ value, label: typeName[value] }))} value={accountType} onChange={setAccountType} />
         <VillagePicker label={app.profile.village} value={place} current={currentPlace} onChange={setPlace} />
         <TextField
           label={app.profile.alternatePhone}

@@ -22,6 +22,11 @@ export interface DraftPlace {
   label: string;
 }
 
+export interface DraftSeller {
+  id: number;
+  name: string;
+}
+
 export interface Draft {
   localId: string;
   serverId: number | null;
@@ -31,7 +36,14 @@ export interface Draft {
   ageYears: string;
   ageMonths: string;
   milk: string;
-  price: string;
+  price: string; // what buyers see; for a broker the total of the two below
+  /** Only for brokers. Drafts saved by an older version of the app do not have these. */
+  ownerPrice?: string;
+  margin?: string;
+  /** null: the broker's own animal. Not set: not chosen yet, or not a broker. */
+  seller?: DraftSeller | null;
+  /** The server no longer allows another seller, because the post was already approved or sent. */
+  sellerFixed?: boolean;
   description: string;
   place: DraftPlace | null;
   point: { latitude: number; longitude: number } | null;

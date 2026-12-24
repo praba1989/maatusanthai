@@ -6,6 +6,7 @@ import { api } from '../auth';
 import { Empty, ErrorNotice, Hours, Loading } from '../components';
 import { useI18n } from '../i18n';
 import { ApiFailure, unwrap } from '../query';
+import { accountTypeText } from './UsersPage';
 import { showOnScreen } from '../scroll';
 
 type QueueItem = ApiComponents['schemas']['QueueItem'];
@@ -234,8 +235,20 @@ export function ListingDetail({ listing }: { listing: Detail }) {
       <section className="card seller">
         <h3>{t.admin.queue.seller}</h3>
         <p>
-          {seller.name} · ****{seller.phone_last4} · {seller.account_type}
+          {seller.name} · ****{seller.phone_last4} · {accountTypeText(seller.account_type, t)}
+          {seller.broker_rejected && ` · ${t.admin.broker.stopped}`}
         </p>
+        {listing.owner && (
+          <>
+            <p>
+              {t.admin.queue.owner}: <strong>{listing.owner.name}</strong> · <a href={`tel:${listing.owner.phone}`}>{listing.owner.phone}</a> · {listing.owner.village}
+            </p>
+            <p>{fill(t.admin.queue.ownerAgreed, { date: listing.owner.agreed_at })}</p>
+            {listing.owner.maybe_same_animal.length > 0 && (
+              <p className="notice">{fill(t.admin.queue.sameAnimal, { ids: listing.owner.maybe_same_animal.map((id) => `#${id}`).join(', ') })}</p>
+            )}
+          </>
+        )}
         <p>{fill(t.admin.queue.memberSince, { date: seller.member_since })}</p>
         <p>
           {fill(t.admin.queue.sellerStats, {

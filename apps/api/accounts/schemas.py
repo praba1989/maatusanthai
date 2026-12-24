@@ -63,6 +63,7 @@ class MeOut(msgspec.Struct):
     village: PlaceRef | None
     profile_complete: bool
     has_pin: bool
+    broker_rejected: bool  # an admin stopped this broker: no new posts
 
 
 class LoginOut(msgspec.Struct):
@@ -81,9 +82,41 @@ class LocationIn(msgspec.Struct, forbid_unknown_fields=True):
 class MePatchIn(msgspec.Struct, forbid_unknown_fields=True, omit_defaults=True):
     name: Annotated[str, msgspec.Meta(min_length=1, max_length=80)] | None = None
     language: Literal["ta", "en"] | None = None
-    account_type: Literal["farmer", "trader"] | None = None
+    account_type: Literal["farmer", "trader", "broker"] | None = None
     location: LocationIn | None = None
     alternate_phone: Annotated[str, msgspec.Meta(max_length=16)] | None = None
+
+
+class BrokerSellerIn(msgspec.Struct, forbid_unknown_fields=True):
+    name: Annotated[str, msgspec.Meta(min_length=1, max_length=80)]
+    phone: Phone
+    village_id: int
+    consent: bool  # the seller agreed to the sale and to sharing these details
+
+
+class BrokerSellerPatchIn(msgspec.Struct, forbid_unknown_fields=True, omit_defaults=True):
+    name: Annotated[str, msgspec.Meta(min_length=1, max_length=80)] | None = None
+    phone: Phone | None = None
+    village_id: int | None = None
+
+
+class BrokerSellerOut(msgspec.Struct):
+    """Only for the broker who entered these details."""
+
+    id: int
+    name: str
+    phone: str
+    state_id: int
+    district_id: int
+    taluk_id: int
+    village_id: int
+    place: str
+    open_posts: int
+
+
+class BrokerDecisionOut(msgspec.Struct):
+    user_id: int
+    broker_rejected: bool
 
 
 class CreditsOut(msgspec.Struct):

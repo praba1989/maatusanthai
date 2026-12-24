@@ -22,6 +22,10 @@ class Sex(models.TextChoices):
 
 class Listing(models.Model):
     seller = models.ForeignKey("accounts.User", on_delete=models.PROTECT, related_name="listings")
+    # The person a broker sells for. Null: the seller's own animal. Never shown to buyers.
+    broker_seller = models.ForeignKey(
+        "accounts.BrokerSeller", on_delete=models.PROTECT, null=True, related_name="listings"
+    )
     status = models.CharField(max_length=16, choices=ListingStatus.choices, default=ListingStatus.DRAFT)
     animal_type = models.ForeignKey("catalog.AnimalType", on_delete=models.PROTECT, related_name="+")
     breed = models.ForeignKey("catalog.Breed", on_delete=models.PROTECT, null=True, related_name="+")
@@ -29,6 +33,11 @@ class Listing(models.Model):
     age_months = models.PositiveSmallIntegerField(null=True)
     milk_litres_per_day = models.DecimalField(max_digits=4, decimal_places=1, null=True)
     price_paise = models.PositiveBigIntegerField(null=True)
+    # A broker's own sums: price_paise is always their total. Only the broker sees them.
+    owner_price_paise = models.PositiveBigIntegerField(null=True)
+    margin_paise = models.PositiveBigIntegerField(null=True)
+    # A broker's post for their own records. Hidden from buyers, whatever the status.
+    is_private = models.BooleanField(default=False, db_default=False)
     description = models.TextField(blank=True, default="")
 
     state = models.ForeignKey("locations.State", on_delete=models.PROTECT, null=True, related_name="+")
@@ -46,6 +55,11 @@ class Listing(models.Model):
     first_live_at = models.DateTimeField(null=True)
     expires_at = models.DateTimeField(null=True)
     on_hold_at = models.DateTimeField(null=True)
+    # "Is this animal still for sale?" (PLAN.md, Listings). The job asks a week after `available_at`
+    # and hides the post when there is no answer. The status stays live and the 30 days keep running.
+    available_at = models.DateTimeField(null=True)
+    asked_at = models.DateTimeField(null=True)
+    hidden_at = models.DateTimeField(null=True)
     rejection_reason = models.ForeignKey(
         "catalog.RejectionReason", on_delete=models.PROTECT, null=True, related_name="+"
     )
@@ -68,6 +82,15 @@ class Listing(models.Model):
                 condition=Q(age_months__isnull=True) | Q(age_months__gte=6), name="listings_min_age"
             ),
         ]
+
+
+# What buyers may see. Use this for every answer or message to a buyer.
+BUYERS_SEE = Q(
+    status=ListingStatus.LIVE,
+    is_private=False,
+    hidden_at__isnull=True,
+    seller__broker_rejected_at__isnull=True,
+)
 
 
 class MediaKind(models.TextChoices):

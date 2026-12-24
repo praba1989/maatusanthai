@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import F
 from django.utils import timezone
 
+from accounts.brokers import carry_rejection
 from accounts.models import OtpRequest, User
 from accounts.otp_providers import get_otp_provider
 from accounts.whatsapp import CodeNotSent
@@ -96,6 +97,8 @@ def verify_otp(raw_phone: str, code: str) -> tuple[User, bool]:
                 otp.consumed_at = now
                 otp.save(update_fields=["consumed_at"])
                 user, created = User.objects.get_or_create(phone=phone)
+                if created:
+                    carry_rejection(user)
                 return user, created
             # Save the wrong attempt; the error is raised after the transaction so the count is kept.
             OtpRequest.objects.filter(pk=otp.pk).update(attempts=F("attempts") + 1)

@@ -5,6 +5,8 @@ from django_bolt.openapi import OpenAPIConfig
 
 from accounts.admin_api import router as admin_router
 from accounts.api import router as app_router
+from accounts.broker_api import admin_router as broker_admin_router
+from accounts.broker_api import router as broker_router
 from adminpanel.api import router as adminpanel_router
 from billing.api import admin_router as billing_admin_router
 from billing.api import router as billing_router
@@ -28,7 +30,9 @@ api = BoltAPI(
 
 register_health(api)
 api.include_router(app_router)
+api.include_router(broker_router)
 api.include_router(admin_router)
+api.include_router(broker_admin_router)
 api.include_router(catalog_router)
 api.include_router(locations_router)
 api.include_router(listings_router)

@@ -11,7 +11,8 @@ S = ListingStatus
 
 # Allowed changes: from → {to}. Anything else is refused.
 TRANSITIONS: dict[str, frozenset[str]] = {
-    S.DRAFT: frozenset({S.PENDING, S.REMOVED}),
+    # Draft to sold is only for a broker's private post; `mark_sold` checks it.
+    S.DRAFT: frozenset({S.PENDING, S.SOLD, S.REMOVED}),
     S.PENDING: frozenset({S.LIVE, S.AWAITING_PLAN, S.ON_HOLD, S.DRAFT, S.REMOVED}),
     S.AWAITING_PLAN: frozenset({S.LIVE, S.PENDING, S.REMOVED}),
     S.LIVE: frozenset({S.ON_HOLD, S.SOLD, S.REMOVED}),

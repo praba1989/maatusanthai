@@ -22,6 +22,7 @@ REFUSED = [(a, b) for a, b in product(STATES, STATES) if b not in TRANSITIONS[a]
 EXPECTED = {
     ("draft", "pending"),
     ("draft", "removed"),
+    ("draft", "sold"),  # only a private post of a broker
     ("pending", "live"),
     ("pending", "awaiting_plan"),
     ("pending", "on_hold"),

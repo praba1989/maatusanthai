@@ -26,7 +26,7 @@ const detail = (id: number) => ({
   price_paise: 6500000, description: '', village: 'V', taluk: 'T', district: 'Erode', latitude: null, longitude: null,
   declaration_version: 'v', submitted_at: null, expires_at: null, media: [], pending_edit: null, history: [],
   seller: { user_id: 3, name: 'Murugan', phone_last4: '3210', account_type: 'farmer', member_since: '2026-12-01',
-    posts_total: 2, posts_live: 1, posts_rejected: 0, posts_removed: 0, reports_against: 0 },
+    posts_total: 2, posts_live: 1, posts_rejected: 0, posts_removed: 0, reports_against: 0, broker_rejected: false }, owner: null,
 });
 const reasons = [
   { id: 11, code: 'unclear_photos', name_en: 'Photos are not clear', name_ta: 'படங்கள் தெளிவாக இல்லை', active: true, sort_order: 0, parent_id: null },
@@ -262,5 +262,32 @@ describe('admin panel', () => {
     await user.type(screen.getByLabelText('Reason (kept in our records)'), 'Copied photo');
     await user.click(screen.getByRole('button', { name: 'Yes' }));
     await waitFor(() => expect(sent).toEqual({ note: 'Copied photo' }));
+  });
+
+  it('shows who a broker posted for, with a warning about the same animal', async () => {
+    const post = detail(7);
+    handlers['GET /admin/listings/7'] = () => [200, {
+      ...post,
+      seller: { ...post.seller, account_type: 'broker' },
+      owner: { name: 'Kandasamy', phone: '+919812300045', village: 'Bhavani', agreed_at: '2026-12-20', maybe_same_animal: [21, 22] },
+    }];
+    await logIn();
+    expect(await screen.findByText('Kandasamy')).toBeInTheDocument();
+    expect(screen.getByText('+919812300045')).toBeInTheDocument();
+    expect(screen.getByText(/same animal as post #21, #22/)).toBeInTheDocument();
+  });
+
+  it('filters brokers and asks before one is stopped', async () => {
+    const row = { id: 4, name: 'Velu', phone_last4: '1234', district: 'Erode', posts: 3, created_at: '2026-12-01T00:00:00Z', deleted: false, broker_rejected: false };
+    handlers['GET /admin/users'] = () => [200, { next_cursor: null, items: [{ ...row, account_type: 'broker' }, { ...row, id: 5, name: 'Mani', account_type: 'farmer' }] }];
+    handlers['POST /admin/users/4/broker-reject'] = () => [204, null];
+    const user = await logIn();
+    await user.click(screen.getByText('Users', { selector: 'a' }));
+    expect(await screen.findAllByRole('button', { name: 'Stop broker' })).toHaveLength(1);
+    await user.selectOptions(screen.getByLabelText('Account type'), 'broker');
+    await user.click(await screen.findByRole('button', { name: 'Stop broker' }));
+    expect(calls).not.toContain('POST /admin/users/4/broker-reject');
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(calls).toContain('POST /admin/users/4/broker-reject'));
   });
 });

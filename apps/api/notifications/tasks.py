@@ -8,7 +8,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from catalog.models import RejectionReason
-from listings.models import Listing, ListingStatus
+from listings.models import BUYERS_SEE, Listing, ListingStatus
 from marketplace.models import Enquiry, EnquiryKind, VisitStatus
 from notifications import messages, service
 from notifications.models import Notification, NotificationSettings
@@ -32,7 +32,7 @@ def match_new_listing(listing_id: int) -> int:
     """Alerts buyers in the same district who chose or recently searched this animal type."""
     listing = (
         Listing.objects.select_related("animal_type", "taluk")
-        .filter(pk=listing_id, status=ListingStatus.LIVE, first_live_at__isnull=False)
+        .filter(BUYERS_SEE, pk=listing_id, first_live_at__isnull=False)
         .first()
     )
     if listing is None or listing.district_id is None:
@@ -162,6 +162,17 @@ def listing_decided(listing_id: int, kind: str, key: str, reason_id: int | None 
     _seller_message(listing, kind, f"{kind}:{key}", text.rstrip(". "))
 
 
+@shared_task(name="notifications.broker_decided")
+def broker_decided(user_id: int, kind: str, key: str) -> None:
+    user = User.objects.filter(pk=user_id, deleted_at__isnull=True).first()
+    if user is None:
+        return
+    push_after = service.next_alert_time(timezone.now())
+    note = service.notify(user, kind, {}, {}, dedupe_key=key, push_after=push_after)
+    if note is not None and push_after <= timezone.now():
+        service.send_now(note)
+
+
 @shared_task(name="notifications.listing_on_hold")
 def listing_on_hold(listing_id: int) -> None:
     listing = Listing.objects.select_related("seller", "animal_type").filter(pk=listing_id).first()
@@ -184,3 +195,13 @@ def hold_reminders() -> int:
         _seller_message(listing, "hold_soon", f"hold_soon:{listing.pk}:{listing.expires_at.isoformat()}")
         count += 1
     return count
+
+
+@shared_task(name="notifications.sale_question")
+def sale_question(listing_id: int, kind: str) -> None:
+    """Asks if the animal is still for sale, or says that the post is hidden. Not after an answer."""
+    listing = Listing.objects.select_related("seller", "animal_type").filter(pk=listing_id).first()
+    if listing is None or listing.status != ListingStatus.LIVE or listing.asked_at is None:
+        return
+    if listing.seller.deleted_at is None:
+        _seller_message(listing, kind, f"{kind}:{listing.pk}:{listing.asked_at.isoformat()}")

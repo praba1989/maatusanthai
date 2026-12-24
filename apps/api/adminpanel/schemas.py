@@ -49,6 +49,18 @@ class SellerHistory(msgspec.Struct):
     posts_rejected: int
     posts_removed: int
     reports_against: int
+    broker_rejected: bool
+
+
+class AnimalOwner(msgspec.Struct):
+    """The person a broker posted for. Staff may call them to check the post."""
+
+    name: str
+    phone: str
+    village: str
+    agreed_at: str  # when the broker confirmed that this person agreed
+    # Open posts of the same kind of animal, by the owner or by another broker for the same number.
+    maybe_same_animal: list[int]
 
 
 class HistoryRow(msgspec.Struct):
@@ -80,6 +92,7 @@ class AdminListingOut(msgspec.Struct):
     media: list[AdminMedia]
     pending_edit: dict[str, object] | None
     seller: SellerHistory
+    owner: AnimalOwner | None  # only for a broker's post for someone else
     history: list[HistoryRow]
 
 
@@ -106,6 +119,7 @@ class UserRow(msgspec.Struct):
     district: str | None
     posts: int
     deleted: bool
+    broker_rejected: bool
     created_at: str
 
 

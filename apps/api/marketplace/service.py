@@ -23,7 +23,7 @@ from notifications import events
 
 
 def _live(listing_id: int) -> Listing:
-    listing = search.live_listings().select_related("seller").filter(pk=listing_id).first()
+    listing = search.live_listings().filter(pk=listing_id).first()
     if listing is None:
         raise ApiError(404, "not_found", "This animal is no longer available")
     return listing
@@ -40,7 +40,7 @@ def contacts_left(user: User) -> int | None:
 
 
 def detail(user: User, listing_id: int) -> DetailOut:
-    rows = search.live_listings().select_related("seller").prefetch_related(search.public_photos_prefetch())
+    rows = search.live_listings().prefetch_related(search.public_photos_prefetch())
     listing = rows.filter(pk=listing_id).first()
     if listing is None:
         raise ApiError(404, "not_found", "This animal is no longer available")
@@ -191,7 +191,9 @@ def visit_location(buyer: User, enquiry_id: int) -> LocationOut:
     listing = enquiry.listing
     if enquiry.visit_status != VisitStatus.ACCEPTED:
         raise ApiError(403, "visit_not_accepted", "The seller has not accepted your visit yet")
-    if listing.status != ListingStatus.LIVE or listing.latitude is None or listing.longitude is None:
+    if not search.live_listings().filter(pk=listing.pk).exists():
+        raise ApiError(404, "not_found", "This animal is no longer available")
+    if listing.latitude is None or listing.longitude is None:
         raise ApiError(404, "not_found", "This animal is no longer available")
     return LocationOut(
         latitude=listing.latitude,

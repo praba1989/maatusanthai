@@ -15,6 +15,7 @@ class Language(models.TextChoices):
 class AccountType(models.TextChoices):
     FARMER = "farmer", "Farmer"
     TRADER = "trader", "Trader"
+    BROKER = "broker", "Broker"  # may also post animals for the sellers in their own list
 
 
 class User(models.Model):
@@ -33,6 +34,8 @@ class User(models.Model):
     # Empty until the user sets a PIN, and after a login with a code (forgotten PIN).
     pin_hash = models.CharField(max_length=256, blank=True, default="", db_default="")
     pin_attempts = models.PositiveSmallIntegerField(default=0, db_default=0)
+    # Set when an admin rejects this broker: no new posts, and the live ones are hidden from buyers.
+    broker_rejected_at = models.DateTimeField(null=True)
     profile_completed_at = models.DateTimeField(null=True)
     deleted_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -108,6 +111,42 @@ class FreeGrantClaim(models.Model):
 
     class Meta:
         db_table = "free_grant_claims"
+
+
+class BrokerSeller(models.Model):
+    """A person a broker sells for. Only that broker and the admins may see the name and number."""
+
+    broker = models.ForeignKey(User, on_delete=models.CASCADE, related_name="broker_sellers")
+    name = models.CharField(max_length=80)
+    phone = models.CharField(max_length=16)
+    village = models.ForeignKey("locations.Village", on_delete=models.PROTECT, related_name="+")
+    # When the broker confirmed that this person agreed to the sale and to sharing these details.
+    consent_at = models.DateTimeField()
+    # The name and number are erased when the broker removes the person. Old posts keep the row.
+    removed_at = models.DateTimeField(null=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "broker_sellers"
+        indexes = [models.Index(fields=["phone"], name="broker_sellers_phone_idx")]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["broker", "phone"],
+                condition=Q(removed_at__isnull=True),
+                name="broker_sellers_phone_uniq",
+            )
+        ]
+
+
+class BrokerRejection(models.Model):
+    """A rejected broker's number, as a keyed hash. Kept, so a new account does not undo the decision."""
+
+    phone_hash = models.CharField(max_length=64, unique=True)
+    staff = models.ForeignKey("Staff", on_delete=models.PROTECT, related_name="+")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = "broker_rejections"
 
 
 class StaffRole(models.TextChoices):

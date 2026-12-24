@@ -5,8 +5,8 @@ import math
 from django.utils import timezone
 
 from listings import media_service
-from listings.models import EditStatus, Listing, ListingEdit, ListingMedia, MediaStatus
-from listings.schemas import EditOut, MediaOut, OwnListingOut
+from listings.models import EditStatus, Listing, ListingEdit, ListingMedia, ListingStatus, MediaStatus
+from listings.schemas import BrokerSellerRef, EditOut, MediaOut, OwnListingOut
 
 
 def _media_url(media: ListingMedia) -> str | None:
@@ -31,6 +31,12 @@ def days_left(listing: Listing) -> int | None:
         return None
     seconds = (listing.expires_at - timezone.now()).total_seconds()
     return max(0, math.ceil(seconds / 86400))
+
+
+def _sale_question(listing: Listing) -> str | None:
+    if listing.status != ListingStatus.LIVE or listing.asked_at is None:
+        return None
+    return "hidden" if listing.hidden_at else "asked"
 
 
 def _place(listing: Listing) -> str:
@@ -85,4 +91,11 @@ def own_listing_out(listing: Listing) -> OwnListingOut:
         )
         if edit
         else None,
+        broker_seller=BrokerSellerRef(id=listing.broker_seller.pk, name=listing.broker_seller.name)
+        if listing.broker_seller
+        else None,
+        owner_price_paise=listing.owner_price_paise,
+        margin_paise=listing.margin_paise,
+        is_private=listing.is_private,
+        sale_question=_sale_question(listing),
     )

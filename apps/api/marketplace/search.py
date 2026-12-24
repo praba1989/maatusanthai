@@ -17,10 +17,10 @@ from django.db.models import BooleanField, Prefetch, Q, QuerySet
 from django.db.models.expressions import RawSQL
 from django.utils.dateparse import parse_datetime
 
-from accounts.models import User
+from accounts.models import AccountType, User
 from core.errors import ApiError
 from listings import media_service
-from listings.models import Listing, ListingMedia, ListingStatus, MediaKind, MediaStatus
+from listings.models import BUYERS_SEE, Listing, ListingMedia, MediaKind, MediaStatus
 from marketplace.models import ContactUnlock, Favourite
 from marketplace.schemas import CardOut, Photo, Point
 
@@ -147,6 +147,7 @@ def card(listing: Listing, user: User, favourites: set[int], unlocked: set[int])
         photo=photos[0] if photos else None,
         is_own=listing.seller_id == user.pk,
         is_favourite=listing.pk in favourites,
+        by_broker=listing.seller.account_type == AccountType.BROKER,
     )
 
 
@@ -165,7 +166,7 @@ def _encode(value: dict[str, object]) -> str:
 
 
 def live_listings() -> QuerySet[Listing]:
-    return Listing.objects.filter(status=ListingStatus.LIVE).select_related("village", "taluk", "district")
+    return Listing.objects.filter(BUYERS_SEE).select_related("village", "taluk", "district", "seller")
 
 
 def newest_first(rows: QuerySet[Listing], cursor: str | None) -> tuple[list[Listing], str | None]:

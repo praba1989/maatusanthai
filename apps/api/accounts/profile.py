@@ -3,7 +3,7 @@
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from accounts import tokens
+from accounts import brokers, tokens
 from accounts.models import FreeGrantClaim, User
 from billing import credits
 from billing.models import LedgerReason, Product
@@ -89,6 +89,7 @@ def delete_account(user: User) -> None:
         user.deleted_at = timezone.now()
         user.save(update_fields=["phone", "alternate_phone", "name", "pin_hash", "deleted_at", "updated_at"])
         _remove_posts_and_files(user)
+        brokers.erase_all(user)
 
 
 def _remove_posts_and_files(user: User) -> None:

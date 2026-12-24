@@ -266,3 +266,8 @@ def cleanup_ended_posts() -> int:
 @shared_task(name="listings.run_expiry")
 def run_expiry() -> dict[str, int]:
     return service.run_expiry()
+
+
+@shared_task(name="listings.ask_still_for_sale")
+def ask_still_for_sale() -> dict[str, int]:
+    return service.ask_still_for_sale()

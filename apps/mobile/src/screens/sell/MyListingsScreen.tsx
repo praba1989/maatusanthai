@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState, type ReactNode } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
+import { useAuth } from '../../auth';
 import { AnimalIcon } from '../../components/AnimalIcon';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
@@ -10,9 +11,10 @@ import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/Scre
 import { StatusChip } from '../../components/StatusChip';
 import { useDrafts } from '../../drafts/DraftsProvider';
 import { draftFromListing, withServerFiles } from '../../drafts/fromListing';
+import { NO_LISTING_CHANGES } from '../../drafts/sync';
 import type { Draft } from '../../drafts/types';
 import { fill, useI18n } from '../../i18n';
-import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
+import { api, ApiFailure, patch, unwrap, type Schemas } from '../../lib/api';
 import { useMasterData } from '../../lib/masterData';
 import { REFRESH_MS } from '../../lib/refresh';
 import { page, text } from '../../styles';
@@ -30,6 +32,7 @@ interface Props {
 
 export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquiries }: Props) {
   const { app, t } = useI18n();
+  const { user } = useAuth();
   const master = useMasterData();
   const client = useQueryClient();
   const { drafts, create, update, discard } = useDrafts();
@@ -52,12 +55,15 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
     setPulling(false);
   }
   const act = useMutation({
-    mutationFn: async ({ id, action }: { id: number; action: 'activate' | 'sold' }) => {
+    mutationFn: async ({ id, action }: { id: number; action: 'activate' | 'sold' | 'hide' | 'show' | 'still' }) => {
+      if (action === 'still') return unwrap(api.POST('/listings/{listing_id}/still-for-sale', { params: { path: { listing_id: id } } }));
+      if (action === 'hide' || action === 'show') return unwrap(api.PATCH('/listings/{listing_id}', { params: { path: { listing_id: id } }, body: patch(NO_LISTING_CHANGES, { is_private: action === 'hide' }) }));
       if (action === 'activate') return unwrap(api.POST('/listings/{listing_id}/activate', { params: { path: { listing_id: id } } }));
       return unwrap(api.POST('/listings/{listing_id}/sold', { params: { path: { listing_id: id } } }));
     },
     onError: (failure) => {
       if (failure instanceof ApiFailure && failure.code === 'no_posts_left') setNotice(app.sell.noPostsLeft);
+      else if (failure instanceof ApiFailure && failure.code === 'broker_rejected') setNotice(app.broker.errors.broker_rejected);
       else setNotice(failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : t.common.error);
     },
     onSuccess: () => setNotice(null),
@@ -112,6 +118,7 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
     const type = master.typeById(listing.animal_type_id);
     const pendingEdit = listing.edit?.status === 'pending';
     const rejectedEdit = listing.edit?.status === 'rejected';
+    const askSold = () => setConfirm({ message: app.sell.markSoldConfirm, action: () => act.mutate({ id: listing.id, action: 'sold' }) });
     const canActivate = listing.status === 'awaiting_plan' || listing.status === 'on_hold';
     return (
       <View style={styles.card}>
@@ -120,12 +127,21 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
           <View style={styles.info}>
             <Text style={text('body', 'semibold')}>{master.breedName(listing.breed_id) ?? master.typeName(listing.animal_type_id)}</Text>
             {listing.price_paise !== null && <Text style={text('body')}>{formatRupees(listing.price_paise)}</Text>}
-            <StatusChip status={listing.status} label={listing.status === 'draft' && listing.rejection_reason ? app.sell.rejected : undefined} />
+            {listing.broker_seller && <Text style={[text('label'), styles.muted]}>{fill(app.broker.forSeller, { name: listing.broker_seller.name })}</Text>}
+            {listing.owner_price_paise !== null && <Text style={[text('label'), styles.muted]}>{fill(app.broker.sums, { owner: formatRupees(listing.owner_price_paise), margin: formatRupees(listing.margin_paise ?? 0) })}</Text>}
+            {listing.is_private ? <StatusChip status="on_hold" label={app.broker.privateChip} /> : listing.sale_question === 'hidden' ? <StatusChip status="on_hold" label={app.sell.hiddenChip} /> : <StatusChip status={listing.status} label={listing.status === 'draft' && listing.rejection_reason ? app.sell.rejected : undefined} />}
             {listing.days_left !== null && <Text style={[text('label'), styles.muted]}>{fill(app.sell.daysLeft, { days: listing.days_left })}</Text>}
           </View>
         </View>
         {listing.status === 'draft' && listing.rejection_reason && (
           <Text style={[text('body'), styles.reason]}>{fill(app.sell.reason, { reason: master.reasonText(listing.rejection_reason) })}{listing.rejection_note ? ` · ${listing.rejection_note}` : ''}</Text>
+        )}
+        {listing.sale_question && (
+          <View style={styles.question}>
+            <Text style={text('body', 'semibold')}>{listing.sale_question === 'hidden' ? app.sell.hiddenNoAnswer : app.sell.stillForSale}</Text>
+            <Button label={app.sell.stillYes} onPress={() => act.mutate({ id: listing.id, action: 'still' })} loading={act.isPending} testID="still-for-sale" />
+            <Button label={app.sell.stillSold} variant="secondary" onPress={askSold} />
+          </View>
         )}
         {pendingEdit && <Text style={[text('label'), styles.muted]}>{app.sell.pendingChanges}</Text>}
         {rejectedEdit && listing.edit && (
@@ -135,7 +151,7 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
           {listing.status === 'draft' && (
             <>
               <Button label={app.sell.removeDraft} variant="danger" onPress={() => askRemove(listing.id, drafts.find((d) => d.serverId === listing.id)?.localId)} style={styles.action} />
-              <Button label={listing.rejection_reason ? app.sell.fixAndResubmit : app.continue} variant="strong" onPress={() => openEditor(listing)} style={styles.action} />
+              <Button label={listing.is_private ? app.sell.edit : listing.rejection_reason ? app.sell.fixAndResubmit : app.continue} variant="strong" onPress={() => openEditor(listing)} style={styles.action} />
             </>
           )}
           {canActivate && (
@@ -147,8 +163,16 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
           {(listing.status === 'live' || listing.status === 'on_hold' || listing.status === 'awaiting_plan') && !pendingEdit && (
             <Button label={app.sell.edit} variant="secondary" onPress={() => edit(listing)} style={styles.action} />
           )}
-          {(listing.status === 'live' || listing.status === 'on_hold') && (
-            <Button label={app.sell.markSold} variant="strong" style={styles.action} onPress={() => setConfirm({ message: app.sell.markSoldConfirm, action: () => act.mutate({ id: listing.id, action: 'sold' }) })} />
+          {listing.status === 'live' && (listing.is_private || user?.account_type === 'broker') && (
+            <Button
+              label={listing.is_private ? app.broker.makePublic : app.broker.makePrivate}
+              variant="secondary"
+              style={styles.action}
+              onPress={() => setConfirm({ message: listing.is_private ? app.broker.makePublicConfirm : app.broker.makePrivateConfirm, action: () => act.mutate({ id: listing.id, action: listing.is_private ? 'show' : 'hide' }) })}
+            />
+          )}
+          {!listing.sale_question && (listing.status === 'live' || listing.status === 'on_hold' || (listing.status === 'draft' && listing.is_private)) && (
+            <Button label={app.sell.markSold} variant="strong" style={styles.action} onPress={askSold} />
           )}
         </View>
       </View>
@@ -188,6 +212,11 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
   return (
     <View style={styles.screen}>
       <OfflineBanner />
+      {user?.broker_rejected && (
+        <View style={styles.notice} accessibilityRole="alert">
+          <Text style={text('body')}>{app.broker.stopped}</Text>
+        </View>
+      )}
       {notice && (
         <View style={styles.notice} accessibilityRole="alert">
           <Text style={text('body')}>{notice}</Text>
@@ -265,6 +294,7 @@ const styles = StyleSheet.create({
   noPhoto: { alignItems: 'center', justifyContent: 'center' },
   info: { flex: 1, gap: theme.space[1] },
   muted: { color: theme.color.textMuted },
+  question: { backgroundColor: theme.color.primaryTint, borderRadius: theme.radius.tile, padding: theme.space[2], gap: theme.space[2] },
   reason: { color: theme.color.danger },
   actions: { flexDirection: 'row', flexWrap: 'wrap', gap: theme.space[1] },
   action: { flexGrow: 1, flexBasis: '45%' },

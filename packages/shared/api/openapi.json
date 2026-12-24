@@ -100,6 +100,16 @@
               }
             ]
           },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnimalOwner"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "pending_edit": {
             "anyOf": [
               {
@@ -184,6 +194,7 @@
           "media",
           "pending_edit",
           "seller",
+          "owner",
           "history"
         ],
         "title": "AdminListingOut",
@@ -410,6 +421,38 @@
           "unlock_id"
         ],
         "title": "AdminReportOut",
+        "type": "object"
+      },
+      "AnimalOwner": {
+        "description": "The person a broker posted for. Staff may call them to check the post.",
+        "properties": {
+          "agreed_at": {
+            "type": "string"
+          },
+          "maybe_same_animal": {
+            "items": {
+              "type": "integer"
+            },
+            "type": "array"
+          },
+          "name": {
+            "type": "string"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "village": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "village",
+          "agreed_at",
+          "maybe_same_animal"
+        ],
+        "title": "AnimalOwner",
         "type": "object"
       },
       "AnimalTypeIn": {
@@ -650,6 +693,154 @@
         "title": "BreedPatch",
         "type": "object"
       },
+      "BrokerDecisionOut": {
+        "properties": {
+          "broker_rejected": {
+            "type": "boolean"
+          },
+          "user_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "broker_rejected"
+        ],
+        "title": "BrokerDecisionOut",
+        "type": "object"
+      },
+      "BrokerSellerIn": {
+        "properties": {
+          "consent": {
+            "type": "boolean"
+          },
+          "name": {
+            "maxLength": 80,
+            "minLength": 1,
+            "type": "string"
+          },
+          "phone": {
+            "maxLength": 16,
+            "minLength": 10,
+            "type": "string"
+          },
+          "village_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "phone",
+          "village_id",
+          "consent"
+        ],
+        "title": "BrokerSellerIn",
+        "type": "object"
+      },
+      "BrokerSellerOut": {
+        "description": "Only for the broker who entered these details.",
+        "properties": {
+          "district_id": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "open_posts": {
+            "type": "integer"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "place": {
+            "type": "string"
+          },
+          "state_id": {
+            "type": "integer"
+          },
+          "taluk_id": {
+            "type": "integer"
+          },
+          "village_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "phone",
+          "state_id",
+          "district_id",
+          "taluk_id",
+          "village_id",
+          "place",
+          "open_posts"
+        ],
+        "title": "BrokerSellerOut",
+        "type": "object"
+      },
+      "BrokerSellerPatchIn": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 80,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "maxLength": 16,
+                "minLength": 10,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "village_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          }
+        },
+        "title": "BrokerSellerPatchIn",
+        "type": "object"
+      },
+      "BrokerSellerRef": {
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "BrokerSellerRef",
+        "type": "object"
+      },
       "CardOut": {
         "properties": {
           "age_months": {
@@ -684,6 +875,9 @@
                 "type": "null"
               }
             ]
+          },
+          "by_broker": {
+            "type": "boolean"
           },
           "distance_km": {
             "anyOf": [
@@ -770,7 +964,8 @@
           "distance_km",
           "photo",
           "is_own",
-          "is_favourite"
+          "is_favourite",
+          "by_broker"
         ],
         "title": "CardOut",
         "type": "object"
@@ -1243,6 +1438,17 @@
             ],
             "default": null
           },
+          "broker_seller_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "description": {
             "anyOf": [
               {
@@ -1259,6 +1465,17 @@
             "anyOf": [
               {
                 "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "is_private": {
+            "anyOf": [
+              {
+                "type": "boolean"
               },
               {
                 "type": "null"
@@ -1290,12 +1507,38 @@
             ],
             "default": null
           },
+          "margin_paise": {
+            "anyOf": [
+              {
+                "maximum": 1000000000,
+                "minimum": 0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "milk_litres_per_day": {
             "anyOf": [
               {
                 "maximum": 60,
                 "minimum": 0,
                 "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "owner_price_paise": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1000000000,
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -1593,6 +1836,9 @@
           "alternate_phone_last4": {
             "type": "string"
           },
+          "broker_rejected": {
+            "type": "boolean"
+          },
           "district": {
             "anyOf": [
               {
@@ -1664,7 +1910,8 @@
           "taluk",
           "village",
           "profile_complete",
-          "has_pin"
+          "has_pin",
+          "broker_rejected"
         ],
         "title": "MeOut",
         "type": "object"
@@ -1675,6 +1922,7 @@
             "anyOf": [
               {
                 "enum": [
+                  "broker",
                   "farmer",
                   "trader"
                 ],
@@ -1993,6 +2241,16 @@
               }
             ]
           },
+          "broker_seller": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/BrokerSellerRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "days_left": {
             "anyOf": [
               {
@@ -2039,6 +2297,9 @@
           "id": {
             "type": "integer"
           },
+          "is_private": {
+            "type": "boolean"
+          },
           "latitude": {
             "anyOf": [
               {
@@ -2055,6 +2316,16 @@
               {
                 "format": "decimal",
                 "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "margin_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
               },
               {
                 "type": "null"
@@ -2078,6 +2349,16 @@
               }
             ]
           },
+          "owner_price_paise": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "place": {
             "type": "string"
           },
@@ -2095,6 +2376,16 @@
             "type": "string"
           },
           "rejection_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "sale_question": {
             "anyOf": [
               {
                 "type": "string"
@@ -2163,7 +2454,12 @@
           "rejection_reason",
           "rejection_note",
           "media",
-          "edit"
+          "edit",
+          "broker_seller",
+          "owner_price_paise",
+          "margin_paise",
+          "is_private",
+          "sale_question"
         ],
         "title": "OwnListingOut",
         "type": "object"
@@ -2622,6 +2918,9 @@
               }
             ]
           },
+          "by_broker": {
+            "type": "boolean"
+          },
           "district_en": {
             "type": "string"
           },
@@ -2695,7 +2994,8 @@
           "taluk_ta",
           "district_en",
           "district_ta",
-          "photo"
+          "photo",
+          "by_broker"
         ],
         "title": "PublicCard",
         "type": "object"
@@ -3146,6 +3446,9 @@
           "account_type": {
             "type": "string"
           },
+          "broker_rejected": {
+            "type": "boolean"
+          },
           "member_since": {
             "type": "string"
           },
@@ -3184,7 +3487,8 @@
           "posts_live",
           "posts_rejected",
           "posts_removed",
-          "reports_against"
+          "reports_against",
+          "broker_rejected"
         ],
         "title": "SellerHistory",
         "type": "object"
@@ -3524,6 +3828,9 @@
           "account_type": {
             "type": "string"
           },
+          "broker_rejected": {
+            "type": "boolean"
+          },
           "created_at": {
             "type": "string"
           },
@@ -3561,6 +3868,7 @@
           "district",
           "posts",
           "deleted",
+          "broker_rejected",
           "created_at"
         ],
         "title": "UserRow",
@@ -5810,6 +6118,23 @@
             "allowEmptyValue": false,
             "allowReserved": false,
             "deprecated": false,
+            "description": "Parameter account_type",
+            "in": "query",
+            "name": "account_type",
+            "required": false,
+            "schema": {
+              "enum": [
+                "farmer",
+                "trader",
+                "broker"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
             "description": "Parameter cursor",
             "in": "query",
             "name": "cursor",
@@ -5869,6 +6194,118 @@
           }
         ],
         "summary": "Users by name or the last digits of their number. Full numbers are never shown.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/broker-reject": {
+      "post": {
+        "operationId": "post_reject_broker",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter user_id",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerDecisionOut"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - A guard of the route denies the user"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/broker-restore": {
+      "post": {
+        "operationId": "post_restore_broker",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter user_id",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerDecisionOut"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - A guard of the route denies the user"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
         "tags": [
           "admin"
         ]
@@ -7085,6 +7522,59 @@
         ]
       }
     },
+    "/listings/{listing_id}/still-for-sale": {
+      "post": {
+        "operationId": "post_still_for_sale",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter listing_id",
+            "in": "path",
+            "name": "listing_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OwnListingOut"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "listings"
+        ]
+      }
+    },
     "/listings/{listing_id}/submit": {
       "post": {
         "operationId": "post_submit_listing",
@@ -8042,6 +8532,212 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/me/sellers": {
+      "get": {
+        "operationId": "get_my_sellers",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BrokerSellerOut"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "app"
+        ]
+      },
+      "post": {
+        "operationId": "post_add_seller",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerSellerIn"
+              }
+            }
+          },
+          "description": "Request body for data",
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerSellerOut"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "app"
+        ]
+      }
+    },
+    "/me/sellers/{seller_id}": {
+      "delete": {
+        "operationId": "delete_remove_seller",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter seller_id",
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "null"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "app"
+        ]
+      },
+      "patch": {
+        "operationId": "patch_update_seller",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter seller_id",
+            "in": "path",
+            "name": "seller_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BrokerSellerPatchIn"
+              }
+            }
+          },
+          "description": "Request body for data",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BrokerSellerOut"
                 }
               }
             },

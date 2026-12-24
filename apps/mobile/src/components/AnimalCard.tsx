@@ -43,9 +43,9 @@ export function AnimalCard({ card, onPress }: { card: Card; onPress: () => void 
             <AnimalIcon code={type?.code ?? 'cow'} size={72} color={theme.color.textMuted} />
           </View>
         )}
-        {card.is_own && (
+        {(card.is_own || card.by_broker) && (
           <View style={styles.own}>
-            <StatusChip status="live" label={app.buy.yourAnimal} />
+            <StatusChip status={card.is_own ? 'live' : 'sold'} label={card.is_own ? app.buy.yourAnimal : app.broker.label} />
           </View>
         )}
       </View>

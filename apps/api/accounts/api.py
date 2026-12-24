@@ -5,7 +5,7 @@ from django_bolt import Request, Router
 from django_bolt.auth import AllowAny
 from django_bolt.middleware import rate_limit
 
-from accounts import otp_service, pin_service, profile, tokens
+from accounts import brokers, otp_service, pin_service, profile, tokens
 from accounts.auth import USER, current_user
 from accounts.models import User
 from accounts.schemas import (
@@ -51,6 +51,7 @@ def me_out(user: User) -> MeOut:
         village=_place(user.village),
         profile_complete=user.profile_completed_at is not None,
         has_pin=bool(user.pin_hash),
+        broker_rejected=user.broker_rejected_at is not None,
     )
 
 
@@ -117,6 +118,7 @@ def patch_me(request: Request, data: MePatchIn) -> MeOut:
         if data.language is not None:
             user.language = data.language
         if data.account_type is not None:
+            brokers.check_type_change(user, data.account_type)
             user.account_type = data.account_type
         if data.location is not None:
             loc = data.location
