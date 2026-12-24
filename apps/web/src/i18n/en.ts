@@ -134,7 +134,7 @@ export const en = {
         heading: 'Install the app',
         body: 'Scan the QR code with your phone camera, or search for MaatuSanthai in Google Play. You can install it for free.',
       },
-      { heading: 'Log in', body: 'Enter your mobile number and the 6-digit code we send you.' },
+      { heading: 'Log in', body: 'Enter your mobile number and the 6-digit code we send you. Then choose a 4-digit PIN for next time.' },
       { heading: 'To buy', body: 'Choose the animal and your area, look at the photos and price, and contact the seller.' },
       { heading: 'To sell', body: 'Add photos, age and price. We check your post, and then buyers can see it.' },
     ],

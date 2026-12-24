@@ -98,7 +98,6 @@ a:hover { text-decoration-thickness: 2px; }
   .hero-text > * { max-width: 34rem !important; }
   .hero-photo { grid-area: 1 / 1; width: min(58vw, 62rem, 108svh); margin: 0; }
 }
-.walker { display: none; }
 
 /* Home: the goat in the grass */
 .market { position: relative; padding-top: clamp(3.5rem, 8vw, 6.5rem); overflow: hidden; }
@@ -346,7 +345,6 @@ dt { font-weight: 700; }
 
 /* Movement. src/scripts/motion.ts adds .motion, never for people who ask for less motion. */
 @keyframes arrive { from { opacity: 0; transform: translateY(28px); } }
-@keyframes walk { 50% { transform: skewX(14deg); } }
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
   .hero-text > * { animation: arrive 0.8s ease-out backwards; }
@@ -365,14 +363,6 @@ dt { font-weight: 700; }
 .motion .pile li { transform: translate(calc(var(--dx, 0px) * var(--shut, 0)), calc(var(--dy, 0px) * var(--shut, 0))) rotate(calc(var(--tilt) * (1 + var(--shut, 0) * 7))); }
 .motion .promise-cow { -webkit-mask: radial-gradient(circle at 50% 60%, #000 calc(var(--seen, 0%) - 12%), transparent var(--seen, 0%)); mask: radial-gradient(circle at 50% 60%, #000 calc(var(--seen, 0%) - 12%), transparent var(--seen, 0%)); }
 .motion.mouse .promise-cow { --look: radial-gradient(circle 13rem at var(--x, 50%) var(--y, 50%), #000 55%, #0003); -webkit-mask: var(--look); mask: var(--look); }
-.motion.mouse .walker { position: fixed; left: 0; top: 0; z-index: 4; display: block; width: 64px; height: 44px; opacity: 0; pointer-events: none; }
-.motion.mouse .walker.on { opacity: 1; }
-.walker-body { fill: var(--color-surface); stroke: var(--color-text); stroke-width: 2; }
-.walker path:not(.walker-body) { fill: none; stroke: var(--color-text); stroke-width: 3; stroke-linecap: round; }
-.walker .walker-legs path { stroke-width: 4; }
-.walker { filter: drop-shadow(0 0 1px var(--color-surface)) drop-shadow(0 0 1px var(--color-surface)); }
-.walker-legs { transform-origin: 50% 60%; }
-.walker.walking .walker-legs { animation: walk 0.4s ease-in-out infinite; }
 
 /* The steps stay still while the page scrolls, and one card follows the other. */
 @media (min-height: 40rem) {

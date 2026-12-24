@@ -107,41 +107,13 @@ function onScroll() {
   draw();
 }
 
-/** With a mouse: the bull turns a little, the small cow walks after the pointer, and the hill shows its cow. */
+/** With a mouse: the bull turns a little and the hill shows its cow. */
 function followMouse() {
   const bull = document.querySelector<HTMLElement>('[data-follow]');
-  const cow = document.querySelector<SVGElement>('[data-walker]');
   const sky = document.querySelector<HTMLElement>('[data-reveal]');
-  if (!bull || !cow || !sky) return;
-  const to = { x: innerWidth * 0.52, y: innerHeight * 0.75 };
-  const at = { x: -80, y: to.y };
-  let faces = 1;
-  let running = false;
-  const step = () => {
-    const dx = to.x - at.x;
-    const dy = to.y - at.y;
-    const far = Math.hypot(dx, dy);
-    at.x += dx * 0.045;
-    at.y += dy * 0.045;
-    if (Math.abs(dx) > 6) faces = dx > 0 ? 1 : -1;
-    cow.style.transform = `translate(${at.x}px, ${at.y}px) scaleX(${faces})`;
-    cow.classList.toggle('walking', far > 6);
-    running = far > 1;
-    if (running) requestAnimationFrame(step);
-  };
-  const start = () => {
-    if (running) return;
-    running = true;
-    requestAnimationFrame(step);
-  };
-  cow.classList.add('on');
-  start();
+  if (!bull || !sky) return;
   addEventListener('pointermove', (e) => {
     if (e.pointerType !== 'mouse') return;
-    // It stops beside the pointer, so it never covers what is being clicked.
-    to.x = clamp(e.clientX + (e.clientX < at.x ? 26 : -90), 0, innerWidth - 64);
-    to.y = clamp(e.clientY + 16, 0, innerHeight - 50);
-    start();
     bull.style.setProperty('--mx', (e.clientX / innerWidth - 0.5).toFixed(3));
     bull.style.setProperty('--my', (e.clientY / innerHeight - 0.5).toFixed(3));
     const photo = sky.querySelector('img')?.getBoundingClientRect();
