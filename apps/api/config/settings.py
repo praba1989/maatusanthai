@@ -83,7 +83,12 @@ USER_REFRESH_TOKEN_DAYS = 60
 STAFF_REFRESH_TOKEN_DAYS = 7
 
 # OTP. These limits are defaults chosen in Phase 1; PLAN.md does not fix them yet.
-OTP_PROVIDER = optional("OTP_PROVIDER", "dev")
+# Codes: "whatsapp" in production, "dev" (always 123456) in development and tests.
+OTP_PROVIDER = "dev" if TESTING else optional("OTP_PROVIDER", "dev")
+WHATSAPP_ACCESS_TOKEN = optional("WHATSAPP_ACCESS_TOKEN", "")
+WHATSAPP_PHONE_NUMBER_ID = optional("WHATSAPP_PHONE_NUMBER_ID", "")
+WHATSAPP_BUSINESS_ACCOUNT_ID = optional("WHATSAPP_BUSINESS_ACCOUNT_ID", "")
+WHATSAPP_TEMPLATE = "login_code"
 
 # Push: "fcm" in staging and production, "fake" in development and tests.
 PUSH_PROVIDER = "fake" if TESTING else optional("PUSH_PROVIDER", "fake")

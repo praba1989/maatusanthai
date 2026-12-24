@@ -100,6 +100,18 @@ describe('login', () => {
     expect(allText(tree)).toContain('Enter the 6-digit code');
   });
 
+  test.each([
+    [400, 'no_whatsapp', 'This number has no WhatsApp'],
+    [503, 'otp_not_sent', 'We could not send the code'],
+  ])('says why no code was sent (%i %s)', async (status, code, message) => {
+    mockApi({ 'POST /auth/otp/request': { status, body: { code, message: '', details: null } } });
+    const tree = await render(<LoginScreen />);
+    await type(tree, 'phone', '9876543210');
+    await press(tree, 'Continue');
+    expect(allText(tree)).toContain(message);
+    expect(allText(tree)).not.toContain('Enter the 6-digit code');
+  });
+
   test('a registered number logs in with its PIN and no code is asked', async () => {
     const calls = mockApi({
       'POST /auth/otp/request': { body: { login_with: 'pin', resend_after_seconds: 0 } },

@@ -64,7 +64,8 @@ Values to fill in `deploy/app.env`:
 | `S3_FORCE_PATH_STYLE` | `true` |
 | `S3_PUBLIC_OBJECT_ACL` | `false` (R2 has no object ACLs) |
 | `MEDIA_PUBLIC_BASE_URL` | `https://` + the media domain of the public bucket |
-| `OTP_PROVIDER` | `dev` on staging only; never in production (the API refuses it there) |
+| `OTP_PROVIDER` | `whatsapp`; `dev` never in production (the API refuses it there) |
+| `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_BUSINESS_ACCOUNT_ID` | section 11 |
 | `PUSH_PROVIDER`, `PAYMENT_PROVIDER` | `fake` until Firebase and Play are set up |
 | `ALERT_WEBHOOK_URL` | optional chat webhook for error alerts |
 
@@ -145,7 +146,7 @@ backup to the private bucket and restore into `restore_drill` gave identical cou
 
 Repeat this file with a new server, new buckets, a new access key and new random secrets.
 Never share keys or buckets between staging and production. Set `NODE_ENV=production`,
-choose the real SMS provider for OTP, and keep `ALLOW_REAL_PURCHASES=false` until the business
+connect WhatsApp for login codes (section 11), and keep `ALLOW_REAL_PURCHASES=false` until the business
 decides to take payments (PLAN.md section 8).
 
 ## 10. Phase 8 checks still to do on the server
@@ -166,3 +167,34 @@ Search engines are blocked by default, so staging never shows up in Google. To o
 2. Set `WEB_ALLOW_INDEXING=true` in `deploy/.env` on the production server only, then deploy. The build stops if a detail is missing.
 3. Add the domain in Google Search Console and send it `https://<domain>/sitemap.xml`.
 4. When the app is on the Play Store, set `playStoreUrl` in the same file: the "coming soon" text becomes a button.
+
+## 11. Login codes by WhatsApp
+
+Codes are sent only to register and after a forgotten PIN. In Meta's pages (menu names can change):
+
+1. Create a Meta business portfolio at business.facebook.com with the exact name and address of your
+   certificate (Udyam). A new portfolio can message 250 people a day; verify the business to get 2,000.
+2. At developers.facebook.com create an app with WhatsApp, and connect it to that portfolio.
+3. Add the phone number the codes are sent from. Use a new SIM: a number already used in the
+   normal WhatsApp app has to be removed from it first. Add a payment method to the WhatsApp account.
+4. In Business settings create a *system user*. Give it full access to the app and the WhatsApp account, and
+   make a token with `whatsapp_business_messaging` and `whatsapp_business_management`. Choose no expiry if
+   offered; if it expires, codes stop on that day.
+5. Fill `deploy/app.env`: the token, the *Phone number ID* and the *WhatsApp Business Account ID* (both on
+   the app's WhatsApp page; the phone number ID is not the phone number).
+6. Load the values with `$C up -d api worker beat`, then create the message in Tamil and English:
+   `$C exec api python manage.py whatsapp_setup`. Run it again until both lines say `APPROVED`.
+7. Set `OTP_PROVIDER=whatsapp`, run `$C up -d api worker beat` again and register with your own number.
+
+If codes do not arrive, look for "WhatsApp refused a login code" in the API log:
+
+| Error | Meaning |
+| --- | --- |
+| 190 | The token is wrong or has expired |
+| 131042 | Payment method missing or refused |
+| 132001 | The message is not approved in that language: run `whatsapp_setup` |
+| 133010 | The phone number is not registered on the WhatsApp platform |
+| 130429, 131056 | Too many messages in a short time |
+
+Meta may accept a message and fail to deliver it later, for example when the number has no WhatsApp or the
+payment fails. That does not reach the API log: check the message insights in WhatsApp Manager.

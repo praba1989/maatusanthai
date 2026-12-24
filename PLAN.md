@@ -117,7 +117,7 @@ These rules are the source of truth. Put them in the backend and test them. The 
 
 ### Accounts
 
-- One mobile number is one account. A code (OTP) is sent only to register or after a forgotten PIN (decided 2026-12-24, to reduce SMS cost).
+- One mobile number is one account. A code (OTP) is sent only to register or after a forgotten PIN (decided 2026-12-24, to reduce cost). Codes go by WhatsApp, so a new number must have WhatsApp (decided 2026-12-24).
 - After a login with a code, the user must choose a 4-digit PIN. Every later login, on any phone, uses the mobile number and the PIN.
 - PIN limits (settings in `apps/api/config/settings.py`): five wrong PINs lock the PIN until the user logs in with a code; at most 60 wrong PINs or number checks per IP address per hour; PINs like 1111, 1234 and 4321 are refused. Logging in with a code removes the old PIN and ends the older sessions. The PIN is stored only as a keyed, slow hash.
 - Every account can buy and sell. There is no buyer or seller role. The app has a Buy / Sell switch.
@@ -458,8 +458,8 @@ Done when:
 | Google Maps API key, limited to this app | Phase 4 |
 | Google Play developer account and test products | Phase 7 |
 | Linode server; two Cloudflare R2 buckets, an API token and a media domain for staging | Phase 8 |
-| Domain name: `maatusanthai.com` (bought, DNS set up). One live site, no separate staging (decided 2026-12-23); app login stays closed there until an SMS provider is added | Phase 8 |
-| SMS provider and DLT-approved OTP message | Before the pilot |
+| Domain name: `maatusanthai.com` (bought, DNS set up). One live site, no separate staging (decided 2026-12-23); app login stays closed there until the WhatsApp account is connected | Phase 8 |
+| Meta business account with a WhatsApp number, and the approved login code message (docs/runbook.md section 11) | Before the pilot |
 | LGD data files | Phase 9 |
 | Privacy policy, terms and grievance officer details | Before the pilot |
 

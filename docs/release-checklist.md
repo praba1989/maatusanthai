@@ -5,7 +5,7 @@ Tick each line before sending a build to production. Items marked *(you)* need y
 ## Before the pilot
 
 - [ ] Pilot district chosen; its LGD file imported, and names plus Tamil spellings checked by a person (docs/lgd-import.md)
-- [ ] SMS provider chosen and DLT-approved OTP template registered *(you)*; OTP provider added in `accounts/otp_providers.py`
+- [ ] WhatsApp account connected and the login code message approved *(you)*: docs/runbook.md section 11
 - [ ] Privacy policy, terms and grievance officer details written and linked in the app and on the Play listing *(you)*
 - [ ] Staging passes every check in docs/runbook.md section 10
 - [ ] Five to ten farmers completed a post without help, on a small low-cost Android phone, in Tamil

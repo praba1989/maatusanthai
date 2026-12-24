@@ -384,7 +384,7 @@ export const en = {
         {
           heading: 'Companies that help us run the service',
           body: [
-            'Cloudflare stores photos and files. Google provides maps, app messages and Play Store payments. An SMS company sends the login code. They receive only what that work needs.',
+            'Cloudflare stores photos and files. Google provides maps, app messages and Play Store payments. Meta (WhatsApp) receives your mobile number to send the login code. They receive only what that work needs.',
           ],
         },
         {

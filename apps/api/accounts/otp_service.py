@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from accounts.models import OtpRequest, User
 from accounts.otp_providers import get_otp_provider
+from accounts.whatsapp import CodeNotSent
 from core.errors import ApiError
 from core.security import constant_time_equal, normalize_indian_mobile, otp_code_hash, phone_hash
 
@@ -54,13 +55,20 @@ def request_otp(raw_phone: str, ip: str | None, language: str = "ta") -> int:
     with transaction.atomic():
         # A new code replaces any older code that was not used.
         OtpRequest.objects.filter(phone_hash=hashed, consumed_at__isnull=True).update(consumed_at=now)
-        OtpRequest.objects.create(
+        otp = OtpRequest.objects.create(
             phone_hash=hashed,
             code_hash=otp_code_hash(phone, code),
             ip=ip,
             expires_at=now + timedelta(seconds=settings.OTP_TTL_SECONDS),
         )
-    provider.send(phone, code, language)
+    try:
+        provider.send(phone, code, language)
+    except CodeNotSent as failure:
+        # Nothing was sent, so the user may try again at once and the try is not counted.
+        otp.delete()
+        if failure.no_whatsapp:
+            raise ApiError(400, "no_whatsapp", "This number has no WhatsApp") from None
+        raise ApiError(503, "otp_not_sent", "The code could not be sent. Try again.") from None
     return settings.OTP_RESEND_SECONDS
 
 

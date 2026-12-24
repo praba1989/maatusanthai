@@ -1,9 +1,11 @@
-"""Sends OTP codes. A real SMS or WhatsApp provider is added later behind the same interface."""
+"""Sends login codes: by WhatsApp in production, or a fixed code in development."""
 
 from typing import Protocol
 
 from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
+
+from accounts.whatsapp import WhatsAppOtpProvider
 
 
 class OtpProvider(Protocol):
@@ -30,6 +32,8 @@ def get_otp_provider() -> OtpProvider:
         if settings.ENVIRONMENT == "production":
             raise ImproperlyConfigured("OTP_PROVIDER=dev is not allowed in production.")
         return DevOtpProvider()
+    if name == "whatsapp":
+        return WhatsAppOtpProvider()
     raise ImproperlyConfigured(
         f"Unknown OTP_PROVIDER {name!r}. Add the provider in accounts/otp_providers.py."
     )
