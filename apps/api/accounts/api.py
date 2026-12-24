@@ -5,7 +5,7 @@ from django_bolt import Request, Router
 from django_bolt.auth import AllowAny
 from django_bolt.middleware import rate_limit
 
-from accounts import otp_service, profile, tokens
+from accounts import otp_service, pin_service, profile, tokens
 from accounts.auth import USER, current_user
 from accounts.models import User
 from accounts.schemas import (
@@ -16,6 +16,8 @@ from accounts.schemas import (
     OtpRequestIn,
     OtpRequestOut,
     OtpVerifyIn,
+    PinIn,
+    PinLoginIn,
     PlaceRef,
     RefreshIn,
     TokensOut,
@@ -48,6 +50,7 @@ def me_out(user: User) -> MeOut:
         taluk=_place(user.taluk),
         village=_place(user.village),
         profile_complete=user.profile_completed_at is not None,
+        has_pin=bool(user.pin_hash),
     )
 
 
@@ -64,16 +67,28 @@ def _load(user_id: int) -> User:
 @router.post("/auth/otp/request", guards=[AllowAny()])
 @rate_limit(rps=rps(1), burst=burst(5))
 def request_otp(request: Request, data: OtpRequestIn) -> OtpRequestOut:
-    seconds = otp_service.request_otp(data.phone, client_ip(request), data.language)
-    return OtpRequestOut(resend_after_seconds=seconds)
+    ip = client_ip(request)
+    if not data.forgot_pin and pin_service.uses_pin(data.phone, ip):
+        return OtpRequestOut(login_with="pin", resend_after_seconds=0)
+    seconds = otp_service.request_otp(data.phone, ip, data.language)
+    return OtpRequestOut(login_with="code", resend_after_seconds=seconds)
 
 
 @router.post("/auth/otp/verify", guards=[AllowAny()])
 @rate_limit(rps=rps(2), burst=burst(10))
 def verify_otp(data: OtpVerifyIn) -> LoginOut:
     user, created = otp_service.verify_otp(data.phone, data.code)
+    pin_service.clear_pin(user)
     pair = tokens.issue(user)
     return LoginOut(tokens=_tokens_out(pair), user=me_out(_load(user.pk)), new_account=created)
+
+
+@router.post("/auth/pin/login", guards=[AllowAny()])
+@rate_limit(rps=rps(2), burst=burst(10))
+def pin_login(request: Request, data: PinLoginIn) -> LoginOut:
+    user = pin_service.login(data.phone, data.pin, client_ip(request))
+    pair = tokens.issue(user)
+    return LoginOut(tokens=_tokens_out(pair), user=me_out(_load(user.pk)), new_account=False)
 
 
 @router.post("/auth/refresh", guards=[AllowAny()])
@@ -111,6 +126,13 @@ def patch_me(request: Request, data: MePatchIn) -> MeOut:
         user.save()
         profile.complete_if_ready(user)
     return me_out(_load(user.pk))
+
+
+@router.post("/me/pin", **USER)
+def set_pin(request: Request, data: PinIn) -> MeOut:
+    user_id = current_user(request).pk
+    pin_service.set_pin(user_id, data.pin)
+    return me_out(_load(user_id))
 
 
 @router.delete("/me", status_code=204, **USER)

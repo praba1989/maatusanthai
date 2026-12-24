@@ -15,6 +15,7 @@ import type { Destination } from './lib/routing';
 import { usePush } from './lib/usePush';
 import { LanguageScreen } from './screens/auth/LanguageScreen';
 import { LoginScreen } from './screens/auth/LoginScreen';
+import { SetPinScreen } from './screens/auth/SetPinScreen';
 import { DetailScreen } from './screens/buy/DetailScreen';
 import { FavouritesScreen } from './screens/buy/FavouritesScreen';
 import { FiltersProvider, useFilters } from './screens/buy/FiltersContext';
@@ -179,7 +180,7 @@ function SignedIn() {
   );
 }
 
-/** Language first, then login, then the user's details, then the app. */
+/** Language first, then login, then a PIN, then the user's details, then the app. */
 export function Gate() {
   const { ready: languageReady, chosen } = useI18n();
   const { ready, user } = useAuth();
@@ -187,6 +188,8 @@ export function Gate() {
   if (!chosen) return <LanguageScreen />;
   if (!ready) return <Loading />;
   if (!user) return <LoginScreen />;
+  // Exactly false: details saved by an older version of the app do not say.
+  if (user.has_pin === false) return <SetPinScreen />;
   if (!user.profile_complete) return <ProfileScreen setup />;
   return <SignedIn />;
 }

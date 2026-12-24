@@ -109,6 +109,11 @@ OTP_MAX_PER_PHONE_PER_HOUR = 5
 OTP_MAX_PER_PHONE_PER_DAY = 10
 OTP_MAX_PER_IP_PER_HOUR = 30
 
+# PIN login. After this many wrong PINs only a code opens the account.
+PIN_MAX_ATTEMPTS = 5
+# Wrong PINs and checks of a number. Many phones share one address on mobile networks, so not too low.
+PIN_MAX_TRIES_PER_IP_PER_HOUR = 60
+
 # Version of the seller declaration text. Change it when the text changes.
 DECLARATION_VERSION = "2026-12-v1"
 

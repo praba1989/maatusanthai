@@ -30,6 +30,9 @@ class User(models.Model):
     district = models.ForeignKey("locations.District", on_delete=models.PROTECT, null=True, related_name="+")
     taluk = models.ForeignKey("locations.Taluk", on_delete=models.PROTECT, null=True, related_name="+")
     village = models.ForeignKey("locations.Village", on_delete=models.PROTECT, null=True, related_name="+")
+    # Empty until the user sets a PIN, and after a login with a code (forgotten PIN).
+    pin_hash = models.CharField(max_length=256, blank=True, default="", db_default="")
+    pin_attempts = models.PositiveSmallIntegerField(default=0, db_default=0)
     profile_completed_at = models.DateTimeField(null=True)
     deleted_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -60,6 +63,17 @@ class OtpRequest(models.Model):
     class Meta:
         db_table = "otp_requests"
         indexes = [models.Index(fields=["ip", "created_at"], name="otp_requests_ip_created_idx")]
+
+
+class LoginTry(models.Model):
+    """One wrong PIN or one check of a number, for the limit per IP address. Kept for a day."""
+
+    ip = models.GenericIPAddressField()
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        db_table = "login_tries"
+        indexes = [models.Index(fields=["ip", "created_at"], name="login_tries_ip_created_idx")]
 
 
 class RefreshToken(models.Model):

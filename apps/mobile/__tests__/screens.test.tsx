@@ -11,7 +11,7 @@ import { NO_FILTERS } from '../src/screens/buy/filters';
 import { DetailScreen } from '../src/screens/buy/DetailScreen';
 import { EnquiriesScreen } from '../src/screens/common/EnquiriesScreen';
 import { MyListingsScreen } from '../src/screens/sell/MyListingsScreen';
-import { allText, cleanup, MASTER, mockApi, press, render, type } from '../test/helpers';
+import { allText, cleanup, MASTER, ME, mockApi, press, render, type } from '../test/helpers';
 
 const CARD = {
   id: 7,
@@ -64,7 +64,7 @@ describe('login', () => {
     const tree = await render(<LoginScreen />, 'ta');
     expect(allText(tree)).toContain('உங்கள் மொபைல் எண்ணுடன் உள்நுழையவும்');
     await type(tree, 'phone', '5123456789');
-    await press(tree, 'குறியீட்டை அனுப்பு');
+    await press(tree, 'தொடரவும்');
     expect(calls).toHaveLength(0);
     expect(allText(tree)).toContain('சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்');
   });
@@ -73,31 +73,91 @@ describe('login', () => {
     mockApi({ 'POST /auth/otp/request': { status: 429, body: { code: 'otp_rate_limited', message: '', details: { retry_after_seconds: 40 } } } });
     const tree = await render(<LoginScreen />);
     await type(tree, 'phone', '9876543210');
-    await press(tree, 'Send code');
+    await press(tree, 'Continue');
     expect(allText(tree)).toContain('Please wait before asking for a new code');
     expect(allText(tree)).toContain('Enter the 6-digit code');
   });
 
   test('says when there were too many wrong codes', async () => {
     mockApi({
-      'POST /auth/otp/request': { body: { resend_after_seconds: 60 } },
+      'POST /auth/otp/request': { body: { login_with: 'code', resend_after_seconds: 60 } },
       'POST /auth/otp/verify': { status: 429, body: { code: 'otp_locked', message: '', details: null } },
     });
     const tree = await render(<LoginScreen />);
     await type(tree, 'phone', '9876543210');
-    await press(tree, 'Send code');
+    await press(tree, 'Continue');
     await type(tree, 'code', '000000');
     await press(tree, 'Verify');
     expect(allText(tree)).toContain('Too many wrong codes');
   });
 
   test('sends the code and then asks for it', async () => {
-    const calls = mockApi({ 'POST /auth/otp/request': { body: { resend_after_seconds: 60 } } });
+    const calls = mockApi({ 'POST /auth/otp/request': { body: { login_with: 'code', resend_after_seconds: 60 } } });
     const tree = await render(<LoginScreen />);
     await type(tree, 'phone', '98765 43210');
-    await press(tree, 'Send code');
-    expect(calls[0]).toMatchObject({ method: 'POST', path: '/auth/otp/request', body: { phone: '9876543210', language: 'en' } });
+    await press(tree, 'Continue');
+    expect(calls[0]).toMatchObject({ method: 'POST', path: '/auth/otp/request', body: { phone: '9876543210', language: 'en', forgot_pin: false } });
     expect(allText(tree)).toContain('Enter the 6-digit code');
+  });
+
+  test('a registered number logs in with its PIN and no code is asked', async () => {
+    const calls = mockApi({
+      'POST /auth/otp/request': { body: { login_with: 'pin', resend_after_seconds: 0 } },
+      'POST /auth/pin/login': { status: 400, body: { code: 'pin_invalid', message: '', details: null } },
+    });
+    const tree = await render(<LoginScreen />);
+    await type(tree, 'phone', '9876543210');
+    await press(tree, 'Continue');
+    expect(allText(tree)).toContain('Enter your PIN');
+    expect(allText(tree)).not.toContain('Enter the 6-digit code');
+    await type(tree, 'pin', '2580');
+    await press(tree, 'Log in');
+    expect(calls[1]).toMatchObject({ path: '/auth/pin/login', body: { phone: '9876543210', pin: '2580' } });
+    expect(allText(tree)).toContain('The PIN is wrong');
+  });
+
+  test('a forgotten PIN asks the server for a code', async () => {
+    const calls = mockApi({
+      'POST /auth/otp/request': (body) => ({ body: { login_with: (body as { forgot_pin: boolean }).forgot_pin ? 'code' : 'pin', resend_after_seconds: 60 } }),
+    });
+    const tree = await render(<LoginScreen />);
+    await type(tree, 'phone', '9876543210');
+    await press(tree, 'Continue');
+    await press(tree, 'Forgot PIN? Get a code');
+    expect(calls[1]).toMatchObject({ path: '/auth/otp/request', body: { forgot_pin: true } });
+    expect(allText(tree)).toContain('Enter the 6-digit code');
+  });
+
+  test('after the code, a PIN is chosen before anything else', async () => {
+    const tokens = { access_token: 'a', refresh_token: 'r', expires_in: 900, token_type: 'Bearer' };
+    const fresh = { ...ME, language: 'en', name: '', profile_complete: false, has_pin: false };
+    const calls = mockApi({
+      'POST /auth/otp/request': { body: { login_with: 'code', resend_after_seconds: 60 } },
+      'POST /auth/otp/verify': { body: { tokens, user: fresh, new_account: true } },
+      'POST /me/pin': (body) => ((body as { pin: string }).pin === '1234' ? { status: 400, body: { code: 'pin_too_easy', message: '', details: null } } : { body: { ...fresh, has_pin: true } }),
+    });
+    const tree = await render(<Gate />);
+    await type(tree, 'phone', '9876543210');
+    await press(tree, 'Continue');
+    await type(tree, 'code', '123456');
+    await press(tree, 'Verify');
+    expect(allText(tree)).toContain('Choose a 4-digit PIN');
+
+    await type(tree, 'new-pin', '2580');
+    await type(tree, 'new-pin-again', '2581');
+    await press(tree, 'Save PIN');
+    expect(allText(tree)).toContain('The two PINs are not the same');
+    expect(calls.some((c) => c.path === '/me/pin')).toBe(false);
+
+    await type(tree, 'new-pin', '1234');
+    await type(tree, 'new-pin-again', '1234');
+    await press(tree, 'Save PIN');
+    expect(allText(tree)).toContain('easy to guess');
+
+    await type(tree, 'new-pin', '2580');
+    await type(tree, 'new-pin-again', '2580');
+    await press(tree, 'Save PIN');
+    expect(allText(tree)).toContain('Your village');
   });
 });
 

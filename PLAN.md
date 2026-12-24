@@ -117,7 +117,9 @@ These rules are the source of truth. Put them in the backend and test them. The 
 
 ### Accounts
 
-- One mobile number is one account. Login uses OTP.
+- One mobile number is one account. A code (OTP) is sent only to register or after a forgotten PIN (decided 2026-12-24, to reduce SMS cost).
+- After a login with a code, the user must choose a 4-digit PIN. Every later login, on any phone, uses the mobile number and the PIN.
+- PIN limits (settings in `apps/api/config/settings.py`): five wrong PINs lock the PIN until the user logs in with a code; at most 60 wrong PINs or number checks per IP address per hour; PINs like 1111, 1234 and 4321 are refused. Logging in with a code removes the old PIN and ends the older sessions. The PIN is stored only as a keyed, slow hash.
 - Every account can buy and sell. There is no buyer or seller role. The app has a Buy / Sell switch.
 - `account_type` is farmer or trader. It is only a label.
 - Admin staff are separate accounts: `moderator` or `super_admin`.
@@ -224,7 +226,7 @@ Posts and contacts are separate balances. Unused balance does not expire. A top-
 
 | Table | Purpose |
 | --- | --- |
-| `users`, `otp_requests`, `refresh_tokens`, `free_grant_claims` | Accounts and login; claims store a keyed hash of the phone number |
+| `users`, `otp_requests`, `login_tries`, `refresh_tokens`, `free_grant_claims` | Accounts and login; claims store a keyed hash of the phone number |
 | `staff`, `audit_logs` | Admin accounts and a record of every admin action |
 | `states`, `districts`, `taluks`, `villages` | Location master list |
 | `animal_types`, `breeds`, `rejection_reasons` | Master data in Tamil and English |
@@ -245,8 +247,8 @@ Must have:
 
 | Area | Endpoints |
 | --- | --- |
-| Login | `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/refresh`, `/auth/logout` |
-| Me | `GET`, `PATCH`, `DELETE /me`; `GET /me/listings`, `/me/enquiries`, `/me/credits`, `/me/orders`, `/me/favourites`, `/me/notifications` |
+| Login | `POST /auth/otp/request`, `/auth/otp/verify`, `/auth/pin/login`, `/auth/refresh`, `/auth/logout` |
+| Me | `GET`, `PATCH`, `DELETE /me`; `POST /me/pin`; `GET /me/listings`, `/me/enquiries`, `/me/credits`, `/me/orders`, `/me/favourites`, `/me/notifications` |
 | Alerts | `POST /me/device-tokens`, `GET` and `PATCH /me/notification-settings`, `GET`, `POST`, `DELETE /me/alerts` |
 | Master data | `GET /master-data`, `GET /locations`, `GET /locations/search` |
 | Listings | `GET /listings`, `GET /listings/:id`, `POST /listings`, `PATCH /listings/:id`, `DELETE /listings/:id` (own draft) |

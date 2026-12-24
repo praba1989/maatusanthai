@@ -538,6 +538,22 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/pin/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_pin_login"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/refresh": {
         parameters: {
             query?: never;
@@ -1016,6 +1032,22 @@ export interface paths {
         get: operations["get_my_orders"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post: operations["post_set_pin"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1550,6 +1582,7 @@ export interface components {
             account_type: string;
             alternate_phone_last4: string;
             district: components["schemas"]["PlaceRef"] | null;
+            has_pin: boolean;
             id: number;
             language: string;
             name: string;
@@ -1616,6 +1649,8 @@ export interface components {
         };
         /** OtpRequestIn */
         OtpRequestIn: {
+            /** @default false */
+            forgot_pin: boolean;
             /**
              * @default ta
              * @enum {string}
@@ -1625,6 +1660,8 @@ export interface components {
         };
         /** OtpRequestOut */
         OtpRequestOut: {
+            /** @enum {string} */
+            login_with: "code" | "pin";
             resend_after_seconds: number;
         };
         /** OtpVerifyIn */
@@ -1667,6 +1704,15 @@ export interface components {
             large: string;
             medium: string;
             small: string;
+        };
+        /** PinIn */
+        PinIn: {
+            pin: string;
+        };
+        /** PinLoginIn */
+        PinLoginIn: {
+            phone: string;
+            pin: string;
         };
         /** PlaceOut */
         PlaceOut: {
@@ -3757,6 +3803,38 @@ export interface operations {
             };
         };
     };
+    post_pin_login: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Request body for data */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinLoginIn"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LoginOut"];
+                };
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     post_refresh: {
         parameters: {
             query?: never;
@@ -5137,6 +5215,47 @@ export interface operations {
                 headers: {
                     /** @description The authentication challenge of the route */
                     "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_set_pin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Request body for data */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PinIn"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeOut"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
                     [name: string]: unknown;
                 };
                 content?: never;

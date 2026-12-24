@@ -7,6 +7,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { AuthProvider } from '../src/auth';
 import { DraftsProvider } from '../src/drafts/DraftsProvider';
 import { I18nProvider } from '../src/i18n';
+import { setAccessToken, setRefreshToken } from '../src/lib/tokens';
 import { ViewModeProvider } from '../src/viewMode';
 
 const metrics = { frame: { x: 0, y: 0, width: 360, height: 640 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
@@ -44,6 +45,7 @@ export const ME = {
   account_type: 'farmer',
   language: 'ta',
   profile_complete: true,
+  has_pin: true,
   state: null,
   district: null,
   taluk: null,
@@ -131,4 +133,6 @@ export async function cleanup(): Promise<void> {
   tree = undefined;
   client?.clear();
   await AsyncStorage.clear();
+  await setRefreshToken(null);
+  setAccessToken(null);
 }

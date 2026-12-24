@@ -85,8 +85,9 @@ def delete_account(user: User) -> None:
         user.phone = None
         user.alternate_phone = ""
         user.name = ""
+        user.pin_hash = ""
         user.deleted_at = timezone.now()
-        user.save(update_fields=["phone", "alternate_phone", "name", "deleted_at", "updated_at"])
+        user.save(update_fields=["phone", "alternate_phone", "name", "pin_hash", "deleted_at", "updated_at"])
         _remove_posts_and_files(user)
 
 

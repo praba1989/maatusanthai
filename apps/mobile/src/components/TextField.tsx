@@ -16,9 +16,10 @@ interface Props {
   placeholder?: string;
   testID?: string;
   autoFocus?: boolean;
+  secure?: boolean;
 }
 
-export function TextField({ label, value, onChangeText, hint, error, keyboardType, maxLength, multiline, placeholder, testID, autoFocus }: Props) {
+export function TextField({ label, value, onChangeText, hint, error, keyboardType, maxLength, multiline, placeholder, testID, autoFocus, secure }: Props) {
   return (
     <View style={styles.wrap}>
       <Text style={text('label', 'semibold')}>{label}</Text>
@@ -34,6 +35,7 @@ export function TextField({ label, value, onChangeText, hint, error, keyboardTyp
         placeholderTextColor={theme.color.textMuted}
         testID={testID}
         autoFocus={autoFocus ?? false}
+        secureTextEntry={secure ?? false}
         style={[text('body'), styles.input, multiline ? styles.multiline : styles.singleLine, error ? styles.inputError : null]}
       />
       {error ? <Text style={[text('label'), styles.error]}>{error}</Text> : hint ? <Text style={[text('label'), styles.hint]}>{hint}</Text> : null}

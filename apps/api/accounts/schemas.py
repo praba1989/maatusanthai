@@ -4,21 +4,33 @@ import msgspec
 
 Phone = Annotated[str, msgspec.Meta(min_length=10, max_length=16)]
 OtpCode = Annotated[str, msgspec.Meta(min_length=4, max_length=8, pattern=r"^\d+$")]
+Pin = Annotated[str, msgspec.Meta(pattern=r"^[0-9]{4}\Z")]
 Token = Annotated[str, msgspec.Meta(min_length=20, max_length=200)]
 
 
 class OtpRequestIn(msgspec.Struct, forbid_unknown_fields=True):
     phone: Phone
     language: Literal["ta", "en"] = "ta"
+    forgot_pin: bool = False  # true: send a code even when the number has a PIN
 
 
 class OtpRequestOut(msgspec.Struct):
+    login_with: Literal["code", "pin"]  # "pin": the number has a PIN and no code was sent
     resend_after_seconds: int
 
 
 class OtpVerifyIn(msgspec.Struct, forbid_unknown_fields=True):
     phone: Phone
     code: OtpCode
+
+
+class PinLoginIn(msgspec.Struct, forbid_unknown_fields=True):
+    phone: Phone
+    pin: Pin
+
+
+class PinIn(msgspec.Struct, forbid_unknown_fields=True):
+    pin: Pin
 
 
 class RefreshIn(msgspec.Struct, forbid_unknown_fields=True):
@@ -50,6 +62,7 @@ class MeOut(msgspec.Struct):
     taluk: PlaceRef | None
     village: PlaceRef | None
     profile_complete: bool
+    has_pin: bool
 
 
 class LoginOut(msgspec.Struct):

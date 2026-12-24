@@ -1603,6 +1603,9 @@
               }
             ]
           },
+          "has_pin": {
+            "type": "boolean"
+          },
           "id": {
             "type": "integer"
           },
@@ -1660,7 +1663,8 @@
           "district",
           "taluk",
           "village",
-          "profile_complete"
+          "profile_complete",
+          "has_pin"
         ],
         "title": "MeOut",
         "type": "object"
@@ -1899,6 +1903,10 @@
       },
       "OtpRequestIn": {
         "properties": {
+          "forgot_pin": {
+            "default": false,
+            "type": "boolean"
+          },
           "language": {
             "default": "ta",
             "enum": [
@@ -1921,11 +1929,19 @@
       },
       "OtpRequestOut": {
         "properties": {
+          "login_with": {
+            "enum": [
+              "code",
+              "pin"
+            ],
+            "type": "string"
+          },
           "resend_after_seconds": {
             "type": "integer"
           }
         },
         "required": [
+          "login_with",
           "resend_after_seconds"
         ],
         "title": "OtpRequestOut",
@@ -2196,6 +2212,38 @@
           "large"
         ],
         "title": "Photo",
+        "type": "object"
+      },
+      "PinIn": {
+        "properties": {
+          "pin": {
+            "pattern": "^[0-9]{4}\\Z",
+            "type": "string"
+          }
+        },
+        "required": [
+          "pin"
+        ],
+        "title": "PinIn",
+        "type": "object"
+      },
+      "PinLoginIn": {
+        "properties": {
+          "phone": {
+            "maxLength": 16,
+            "minLength": 10,
+            "type": "string"
+          },
+          "pin": {
+            "pattern": "^[0-9]{4}\\Z",
+            "type": "string"
+          }
+        },
+        "required": [
+          "phone",
+          "pin"
+        ],
+        "title": "PinLoginIn",
         "type": "object"
       },
       "PlaceOut": {
@@ -5928,6 +5976,40 @@
         ]
       }
     },
+    "/auth/pin/login": {
+      "post": {
+        "operationId": "post_pin_login",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinLoginIn"
+              }
+            }
+          },
+          "description": "Request body for data",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoginOut"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "tags": [
+          "app"
+        ]
+      }
+    },
     "/auth/refresh": {
       "post": {
         "operationId": "post_refresh",
@@ -7937,6 +8019,58 @@
         ],
         "tags": [
           "billing"
+        ]
+      }
+    },
+    "/me/pin": {
+      "post": {
+        "operationId": "post_set_pin",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinIn"
+              }
+            }
+          },
+          "description": "Request body for data",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeOut"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "app"
         ]
       }
     },
