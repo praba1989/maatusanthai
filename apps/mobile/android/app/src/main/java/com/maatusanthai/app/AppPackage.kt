@@ -12,6 +12,7 @@ class AppPackage : BaseReactPackage() {
       when (name) {
         NativeSpeechSpec.NAME -> SpeechModule(reactContext)
         NativePlayerSpec.NAME -> PlayerModule(reactContext)
+        NativeBillingSpec.NAME -> BillingModule(reactContext)
         else -> null
       }
 
@@ -19,6 +20,7 @@ class AppPackage : BaseReactPackage() {
     mapOf(
         NativeSpeechSpec.NAME to info(NativeSpeechSpec.NAME, SpeechModule::class.java),
         NativePlayerSpec.NAME to info(NativePlayerSpec.NAME, PlayerModule::class.java),
+        NativeBillingSpec.NAME to info(NativeBillingSpec.NAME, BillingModule::class.java),
     )
   }
 

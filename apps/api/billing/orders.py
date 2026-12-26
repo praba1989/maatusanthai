@@ -10,6 +10,7 @@ import logging
 from datetime import datetime, timedelta
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 from django.utils import timezone
@@ -44,10 +45,16 @@ def create_order(user: User, product_id: int) -> Order:
     product = available_products().filter(pk=product_id, is_free=False).first()
     if product is None or not product.play_product_id:
         raise ApiError(404, "not_found", "This plan is not available")
+    try:
+        provider = get_provider()
+    except ImproperlyConfigured as exc:
+        # Payments were switched on before the server was connected to Google Play.
+        log.error("Google Play is not set up: %s", exc)
+        raise ApiError(503, "payments_not_ready", "Buying is not ready yet") from exc
     return Order.objects.create(
         user=user,
         product=product,
-        provider=get_provider().name,
+        provider=provider.name,
         amount_paise=product.price_paise,
         quantity=product.quantity,
         account_ref=account_ref(user),

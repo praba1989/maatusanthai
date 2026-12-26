@@ -11,6 +11,7 @@ import { ViewSwitch } from '../components/ViewSwitch';
 import { fill, useI18n } from '../i18n';
 import { api, unwrap } from '../lib/api';
 import { REFRESH_MS } from '../lib/refresh';
+import { useUnfinishedPurchases } from '../lib/unfinishedPurchases';
 import { text } from '../styles';
 import { useViewMode } from '../viewMode';
 import { BuyHomeScreen } from './buy/BuyHomeScreen';
@@ -32,6 +33,7 @@ export function HomeScreen({ actions }: { actions: HomeActions }) {
   const { mode } = useViewMode();
   const { filters, setFilters } = useFilters();
   const insets = useSafeAreaInsets();
+  useUnfinishedPurchases();
   return (
     <View style={[styles.screen, { paddingTop: insets.top }]}>
       <StatusBar barStyle="dark-content" />

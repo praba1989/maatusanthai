@@ -1,10 +1,7 @@
 # Push messages and Play Billing in the Android app
 
-Both need accounts you create yourself, so the app ships with stand-ins:
-`apps/mobile/src/adapters/push.ts` (`noPush`) and `apps/mobile/src/adapters/billing.ts`
-(`unavailableStore`). The rest of the app already uses these interfaces, so plugging in the real
-libraries changes only those two files and `index.js`. The server side (FCM HTTP v1, Play Developer
-API, Real-time developer notifications) is done and tested with fakes.
+Both need accounts you create yourself. The app side of both is done; the steps below connect the accounts.
+The server side (FCM HTTP v1, Play Developer API, Real-time developer notifications) is tested with fakes.
 
 ## Push (Firebase Cloud Messaging)
 
@@ -27,23 +24,29 @@ screens by `src/lib/routing.ts`, which has tests.
 
 ## Play Billing
 
-1. Create the app in Play Console and upload a signed build to the internal testing track.
-2. Create one-time products whose **product ids equal the plan codes** in the admin panel
-   (`play_product_id`), and add license testers.
-   `manage.py seed` fills in the missing `play_product_id` of the standard plans.
-   Google charges the price set in Play Console, not the one in the admin panel. When you change a
-   price, change it in both places.
-3. Install a Play Billing library for React Native (for example `react-native-iap`; check that its
-   current version uses Play Billing Library 7 or newer) and write `createPlayStore()` in
-   `src/adapters/billing.ts` implementing `Store`. Pass `obfuscatedAccountId` and
-   `obfuscatedProfileId` from `POST /orders` to the purchase call: the server refuses a purchase
-   whose ids do not match the order.
-   Do **not** acknowledge or consume the purchase in the app; the server consumes it after checking.
-4. Server: create a service account, invite it in Play Console with *View financial data* and
-   *Manage orders*, and fill `PAYMENT_PROVIDER=google_play`, `GOOGLE_PLAY_PACKAGE_NAME`,
-   `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`.
-5. Real-time developer notifications: create a Pub/Sub topic, a push subscription to
+The app side is done, without a React Native package: `BillingModule.kt` opens Google's window with Play Billing
+Library 9.2.1, and `src/adapters/billing.ts` wraps it. iOS has no payments. The app never acknowledges or consumes a
+purchase; the server does that after checking it with Google. If the app closes right after paying, the home screen
+sends the purchase to the server at the next start (`src/lib/unfinishedPurchases.ts`).
+
+Do the steps in this order:
+
+1. Payments profile in Play Console: the business owner fills in the name, PAN and bank account.
+2. Upload a build that contains the billing library to internal testing. Google Play offers one-time products only after that.
+3. Create one-time products whose **product ids equal `play_product_id`** in the admin panel, and activate them.
+   `manage.py seed` fills in the missing `play_product_id` of the standard plans. Google charges the price set in
+   Play Console, and the Buy button shows that price. When you change a price, change it in both places.
+4. Play Console, Settings, License testing: add the Google accounts of the testers. **Only these accounts pay with
+   Google's test cards. Anyone else who can install the build and presses Buy pays real money**; the server refuses such
+   a purchase, and Google gives the money back after three days. So keep `payments_on` off except while testing.
+5. Server: create a service account, invite it in Play Console with *View financial data* and *Manage orders*. Its key
+   file is a secret: it goes in `deploy/secrets/`, never in Git or a chat. Fill `PAYMENT_PROVIDER=google_play`,
+   `GOOGLE_PLAY_PACKAGE_NAME` and `GOOGLE_PLAY_SERVICE_ACCOUNT_FILE`.
+6. Real-time developer notifications: create a Pub/Sub topic, a push subscription to
    `https://<api domain>/webhooks/google-play` with authentication on, and fill
-   `GOOGLE_PLAY_PUBSUB_AUDIENCE` and `GOOGLE_PLAY_PUBSUB_EMAIL`.
-6. Keep `ALLOW_REAL_PURCHASES=false` until the business decides to take payments; until then only
+   `GOOGLE_PLAY_PUBSUB_AUDIENCE` and `GOOGLE_PLAY_PUBSUB_EMAIL`. Until all of 5 and 6 is filled in, the app says that
+   buying is not possible yet.
+7. Test on a phone with a license tester: a card that is approved, one that is declined, a slow one, closing the app
+   right after paying, and a refund.
+8. Keep `ALLOW_REAL_PURCHASES=false` until the business decides to take payments; until then only
    test purchases are accepted.

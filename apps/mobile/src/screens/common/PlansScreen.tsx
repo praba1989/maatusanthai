@@ -10,6 +10,7 @@ import { ScreenHeader } from '../../components/ScreenHeader';
 import { ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
+import { finishPurchases } from '../../lib/unfinishedPurchases';
 import { page, text } from '../../styles';
 
 type Product = Schemas['ProductOut'];
@@ -21,26 +22,30 @@ export function PlansScreen({ onBack }: { onBack: () => void }) {
   const [message, setMessage] = useState<string | null>(null);
   const plans = useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/products', { params: { query: {} } })) });
 
+  // Google's own price is the one that is charged, so the button shows that one.
+  const ids = plans.data?.payments_on ? plans.data.products.filter((p) => !p.is_free).map((p) => p.play_product_id) : [];
+  const prices = useQuery({ queryKey: ['store-prices', ids], queryFn: () => getStore().prices(ids), enabled: ids.length > 0 });
+
   async function buy(product: Product) {
     setBusy(product.id);
     setMessage(null);
     let bought = false;
     try {
       const store = getStore();
-      if (!(await store.available())) {
-        setMessage(app.plans.notAvailable);
-        return;
-      }
+      const known = prices.data ?? (await store.prices(ids));
+      if (!known?.has(product.play_product_id)) return setMessage(app.plans.notAvailable);
       const order = await unwrap(api.POST('/orders', { body: { product_id: product.id } }));
       const result = await store.buy({ playProductId: order.play_product_id, obfuscatedAccountId: order.obfuscated_account_id, obfuscatedProfileId: order.obfuscated_profile_id });
       if (result.kind === 'cancelled') return setMessage(app.plans.cancelled);
       if (result.kind === 'unavailable') return setMessage(app.plans.notAvailable);
       bought = true;
+      if (result.kind === 'owned') return setMessage((await finishPurchases()) > 0 ? app.plans.added : app.plans.pending);
       const verified = await unwrap(api.POST('/orders/{order_id}/verify', { params: { path: { order_id: order.id } }, body: { purchase_token: result.purchaseToken } }));
       setMessage(verified.status === 'paid' ? app.plans.added : verified.status === 'pending' ? app.plans.pending : app.plans.failed);
     } catch (failure) {
       // After the store took the money, never say that nothing was charged: Google also tells the server.
       if (bought) setMessage(app.plans.pending);
+      else if (failure instanceof ApiFailure && failure.code === 'payments_not_ready') setMessage(app.plans.notAvailable);
       else setMessage(failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : app.plans.failed);
     } finally {
       setBusy(null);
@@ -81,7 +86,7 @@ export function PlansScreen({ onBack }: { onBack: () => void }) {
                     {product.popular && <Text style={[text('label', 'semibold'), styles.badge]}>{app.plans.popular}</Text>}
                     <Text style={text('body', 'semibold')}>{language === 'ta' ? product.name_ta : product.name_en}</Text>
                     <Text style={[text('title', 'semibold'), styles.green]}>{fill(group.unit, { count: product.quantity })}</Text>
-                    <Button label={fill(app.plans.buy, { price: formatRupees(product.price_paise).replace('₹', '') })} onPress={() => void buy(product)} loading={busy === product.id} disabled={busy !== null} />
+                    <Button label={fill(app.plans.buy, { price: (prices.data?.get(product.play_product_id) ?? formatRupees(product.price_paise)).replace('₹', '').replace(/\.00$/, '') })} onPress={() => void buy(product)} loading={busy === product.id} disabled={busy !== null} />
                   </View>
                 ))}
             </View>

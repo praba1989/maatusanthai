@@ -6,6 +6,7 @@ from collections.abc import Callable, Iterator
 from datetime import UTC, datetime
 
 import pytest
+from django.conf import LazySettings
 from django.db import connection
 from django_bolt.testing import TestClient
 
@@ -220,6 +221,21 @@ def test_real_purchases_are_refused_during_phase_7(seeded: None, play: FakePayme
     with pytest.raises(ApiError) as caught:
         orders.verify(order.user, order.pk, "token-iiiiiiiiiiii")
     assert caught.value.code == "real_purchases_off"
+
+
+def test_no_orders_until_the_server_is_connected_to_google(
+    client: TestClient, seeded: None, login: Callable[[str], Session], settings: LazySettings
+) -> None:
+    session = login("9876555522")
+    f.payments(True)
+    settings.PAYMENT_PROVIDER = "fake"
+    settings.ENVIRONMENT = "production"
+    set_provider(None)
+    product = basic_seller()
+    answer = client.post("/orders", headers=session.headers, json={"product_id": product.pk})
+    assert answer.status_code == 503
+    assert answer.json()["code"] == "payments_not_ready"
+    assert not Order.objects.exists()
 
 
 def test_no_orders_while_payments_are_off(seeded: None, play: FakePaymentProvider) -> None:
