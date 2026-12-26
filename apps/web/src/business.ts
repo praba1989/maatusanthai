@@ -19,7 +19,7 @@ export interface Business {
 export const business: Business = {
   legalName: 'MaatuSanthai',
   contactPerson: 'Hemapriya P',
-  address: 'Chennai',
+  address: 'Tirupathur, Tamil Nadu 635602',
   email: 'support@maatusanthai.com',
   phone: null,
   grievanceOfficer: null,
