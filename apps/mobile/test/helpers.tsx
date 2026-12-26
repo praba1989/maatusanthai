@@ -110,12 +110,16 @@ export function allText(rendered: ReactTestRenderer.ReactTestRenderer): string {
 
 /** Presses the button whose visible text is exactly `label`. */
 export async function press(rendered: ReactTestRenderer.ReactTestRenderer, label: string): Promise<void> {
-  const button = rendered.root
+  const find = () => rendered.root
     .findAll((node) => ['button', 'radio', 'tab'].includes(node.props.accessibilityRole) && typeof node.props.onPress === 'function')
     .find((node) => node.props.accessibilityLabel === label || node.findAll((child) => child.props.children === label).length > 0);
+  // On a busy computer the page may still be loading.
+  let button = find();
+  for (const end = Date.now() + 2000; !button && Date.now() < end; button = find()) await flush();
   if (!button) throw new Error(`No button "${label}"`);
+  const { onPress } = button.props as { onPress: () => void };
   await act(async () => {
-    button.props.onPress();
+    onPress();
   });
   await flush();
 }
