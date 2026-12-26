@@ -21,6 +21,8 @@ from accounts.models import AccountType, User
 from core.errors import ApiError
 from listings import media_service
 from listings.models import BUYERS_SEE, DEMO_SEES, Listing, ListingMedia, MediaKind, MediaStatus
+from locations.models import Village
+from locations.names import place_line
 from marketplace.models import ContactUnlock, Favourite
 from marketplace.schemas import CardOut, Photo, Point
 
@@ -115,6 +117,13 @@ def place_name(place: _Named | None, language: str) -> str:
     if place is None:
         return ""
     return place.name_en if language == "en" else place.name_ta
+
+
+def village_name(village: Village | None, language: str) -> str:
+    """The village with its taluk, because many villages share one name."""
+    if village is None:
+        return ""
+    return place_line((village, village.taluk), language)
 
 
 def unlocked_sellers(user: User, seller_ids: Iterable[int]) -> set[int]:

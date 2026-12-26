@@ -20,6 +20,7 @@ import { StatusChip } from '../../components/StatusChip';
 import { TextField } from '../../components/TextField';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
+import { placeText } from '../../lib/place';
 import { useFavourite } from '../../lib/favourite';
 import { PAGE_WIDTH } from '../../lib/layout';
 import { useMasterData } from '../../lib/masterData';
@@ -203,7 +204,7 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
             </Text>
             <View style={styles.place}>
               <Icon name="pin" size={16} color={theme.color.textMuted} />
-              <Text style={[text('label'), styles.muted, styles.flex]}>{[card.village, card.taluk, card.district].filter(Boolean).join(', ')}</Text>
+              <Text style={[text('label'), styles.muted, styles.flex]}>{placeText(card.village, card.taluk, card.district)}</Text>
             </View>
           </View>
           <PriceTag paise={card.price_paise} />

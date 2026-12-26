@@ -14,7 +14,7 @@ from core.errors import ApiError
 from listings import service as listing_service
 from listings.models import Listing
 from locations.models import Taluk, Village
-from marketplace import service
+from marketplace import search, service
 from marketplace.models import ContactUnlock, Enquiry
 from tests import factories as f
 from tests.conftest import Session
@@ -336,6 +336,9 @@ def test_exact_pin_only_after_the_seller_accepts(
     location = client.get(f"/enquiries/{enquiry['id']}/location", headers=buyer.headers)
     assert location.status_code == 200
     assert Decimal(str(location.json()["latitude"])) == EXACT_LAT
+    assert item.village is not None  # many villages share a name, so the taluk comes with it
+    assert location.json()["village"] == search.village_name(item.village, "ta")
+    assert location.json()["village"].endswith(f", {item.village.taluk.name_ta}")
 
 
 def test_declined_visit_never_reveals_the_pin(

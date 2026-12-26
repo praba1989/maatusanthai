@@ -81,7 +81,8 @@ export const appEn = {
   location: {
     searchVillage: 'Type the village name',
     noResults: 'No village found. Check the spelling or try a nearby village.',
-    chosen: '{village}, {taluk}, {district}',
+    inTaluk: '{taluk} taluk, {district} district',
+    withCode: '{village} (village code {code})',
     pinTitle: 'Move the map to your animal’s place',
     pinHint: 'Buyers see only the area, not this exact spot, until you accept their visit.',
     pinZoom: 'Zoom in with two fingers until you see your place.',

@@ -120,7 +120,7 @@ def unlock_seller(request: Request, seller_id: int, data: UnlockIn) -> ContactOu
 def create_enquiry(request: Request, listing_id: int, data: EnquiryIn) -> EnquiryOut:
     user = current_user(request)
     enquiry = service.create_enquiry(user, listing_id, data.kind)
-    row = Enquiry.objects.select_related("listing__seller__village").get(pk=enquiry.pk)
+    row = Enquiry.objects.select_related("listing__seller__village__taluk").get(pk=enquiry.pk)
     return _enquiry_out(row, user, search.unlocked_sellers(user, [row.listing.seller_id]))
 
 
@@ -129,7 +129,7 @@ def accept_visit(request: Request, enquiry_id: int) -> EnquiryOut:
     user = current_user(request)
     enquiry = service.decide_visit(user, enquiry_id, accept=True)
     return _enquiry_out(
-        Enquiry.objects.select_related("buyer__village", "listing").get(pk=enquiry.pk), user, set()
+        Enquiry.objects.select_related("buyer__village__taluk", "listing").get(pk=enquiry.pk), user, set()
     )
 
 
@@ -138,7 +138,7 @@ def decline_visit(request: Request, enquiry_id: int) -> EnquiryOut:
     user = current_user(request)
     enquiry = service.decide_visit(user, enquiry_id, accept=False)
     return _enquiry_out(
-        Enquiry.objects.select_related("buyer__village", "listing").get(pk=enquiry.pk), user, set()
+        Enquiry.objects.select_related("buyer__village__taluk", "listing").get(pk=enquiry.pk), user, set()
     )
 
 
@@ -159,7 +159,7 @@ def _enquiry_out(e: Enquiry, user: User, unlocked: set[int]) -> EnquiryOut:
         created_at=e.created_at.isoformat(),
         role="buyer" if as_buyer else "seller",
         other_name=other.name if known else None,
-        other_village=(search.place_name(other.village, user.language) or None) if known else None,
+        other_village=(search.village_name(other.village, user.language) or None) if known else None,
         animal_type_id=e.listing.animal_type_id,
         breed_id=e.listing.breed_id,
         price_paise=e.listing.price_paise,
@@ -171,7 +171,9 @@ def my_enquiries(
     request: Request, role: Literal["buyer", "seller"] = "seller", cursor: int | None = None
 ) -> EnquiryPage:
     user = current_user(request)
-    rows = Enquiry.objects.select_related("listing__seller__village", "buyer__village").order_by("-id")
+    rows = Enquiry.objects.select_related(
+        "listing__seller__village__taluk", "buyer__village__taluk"
+    ).order_by("-id")
     rows = rows.filter(buyer=user) if role == "buyer" else rows.filter(listing__seller=user)
     if cursor:
         rows = rows.filter(id__lt=cursor)

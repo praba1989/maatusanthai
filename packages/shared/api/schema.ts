@@ -917,7 +917,11 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Finds villages by Tamil or English name. Each match carries its taluk, district and state. */
+        /**
+         * Finds villages by Tamil or English name, also when it is spelled a little differently.
+         * @description The name of a taluk or district lists its villages, after the villages that match by their own name.
+         *     Each match carries its taluk, district and state.
+         */
         get: operations["get_search_villages"];
         put?: never;
         post?: never;

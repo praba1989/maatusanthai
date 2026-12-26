@@ -1,6 +1,11 @@
 """Location master list: State → District → Taluk → Village. Match on LGD codes, never on names."""
 
+from collections.abc import Iterable
+
 from django.db import models
+from django.db.models.base import ModelBase
+
+from locations.search_key import search_key
 
 
 class Place(models.Model):
@@ -10,12 +15,29 @@ class Place(models.Model):
     active = models.BooleanField(default=True)  # Turn old places off; never delete them.
     is_sample = models.BooleanField(default=False)  # True for the sample data used before the real import.
 
+    search_key = models.CharField(max_length=240, default="", editable=False)  # filled in by save()
+
     class Meta:
         abstract = True
         ordering = ["name_en"]
 
     def __str__(self) -> str:
         return self.name_en
+
+    def save(
+        self,
+        *,
+        force_insert: bool | tuple[ModelBase, ...] = False,
+        force_update: bool = False,
+        using: str | None = None,
+        update_fields: Iterable[str] | None = None,
+    ) -> None:
+        self.search_key = search_key(self.name_en)
+        if update_fields is not None:
+            update_fields = {*update_fields, "search_key"}
+        super().save(
+            force_insert=force_insert, force_update=force_update, using=using, update_fields=update_fields
+        )
 
 
 class State(Place):

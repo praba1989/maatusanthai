@@ -46,6 +46,7 @@ from listings.models import EditStatus, Listing, ListingEdit, ListingMedia, List
 from listings.rules import check_description
 from listings.state_machine import FINAL
 from locations.models import District, State, Taluk, Village
+from locations.names import place_line
 from marketplace.models import ContactUnlock, Enquiry, Report
 from notifications import service as notifications
 
@@ -248,7 +249,7 @@ def _owner(listing: Listing, staff: Staff) -> AnimalOwner | None:
         name=person.name,
         phone=person.phone if staff.role == StaffRole.SUPER_ADMIN else None,
         phone_last4=last_four(person.phone),
-        village=person.village.name_en,
+        village=place_line((person.village, person.village.taluk), "en"),
         agreed_at=person.consent_at.isoformat(),
         maybe_same_animal=same,
     )
@@ -259,7 +260,7 @@ def listing_detail(request: Request, listing_id: int) -> AdminListingOut:
     staff = current_staff(request)
     listing = (
         Listing.objects.select_related("animal_type", "breed", "village", "taluk", "district", "seller")
-        .select_related("broker_seller__village")
+        .select_related("broker_seller__village__taluk")
         .filter(pk=listing_id)
         .first()
     )

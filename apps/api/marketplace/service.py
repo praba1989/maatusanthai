@@ -182,7 +182,7 @@ def decide_visit(seller: User, enquiry_id: int, accept: bool) -> Enquiry:
 
 def visit_location(buyer: User, enquiry_id: int) -> LocationOut:
     enquiry = (
-        Enquiry.objects.select_related("listing__village")
+        Enquiry.objects.select_related("listing__village__taluk")
         .filter(pk=enquiry_id, buyer=buyer, kind=EnquiryKind.VISIT)
         .first()
     )
@@ -198,7 +198,7 @@ def visit_location(buyer: User, enquiry_id: int) -> LocationOut:
     return LocationOut(
         latitude=listing.latitude,
         longitude=listing.longitude,
-        village=search.place_name(listing.village, buyer.language),
+        village=search.village_name(listing.village, buyer.language),
     )
 
 

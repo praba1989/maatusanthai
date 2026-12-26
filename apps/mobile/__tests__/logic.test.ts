@@ -1,3 +1,4 @@
+import { placeText } from '../src/lib/place';
 import { changedFields, draftFields, isTooYoung, missingFields } from '../src/drafts/fields';
 import { emptyDraft, type Draft } from '../src/drafts/types';
 import { destinationFor } from '../src/lib/routing';
@@ -64,6 +65,12 @@ describe('search query', () => {
   test('place level picks the matching id', () => {
     expect(searchQuery({ ...NO_FILTERS, place: { level: 'district', villageId: 4, talukId: 3, districtId: 2, label: '' } })).toEqual({ district_id: 2 });
   });
+});
+
+test('a taluk with the name of its district is written once', () => {
+  expect(placeText('Kandili', 'Tirupathur', 'Tirupathur')).toBe('Kandili, Tirupathur');
+  expect(placeText('Nallur', 'Bhavani', 'Erode')).toBe('Nallur, Bhavani, Erode');
+  expect(placeText(null, 'Tirupathur', 'Tirupathur')).toBe('Tirupathur');
 });
 
 test('phone helpers', () => {

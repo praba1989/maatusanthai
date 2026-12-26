@@ -603,7 +603,7 @@ The logo (chosen 2026-12-23) shows a bull, a handshake and the name. Use it only
 
 ### Main components
 
-- **Animal card:** white card with a 4:3 photo, then breed, age, milk per day, taluk (the village after unlocking) and distance, and the price on a turmeric tag. No more than two lines of details. Two cards in a row on a phone, three on a small tablet, four on a large one; one less with very large text.
+- **Animal card:** white card with a 4:3 photo, then breed, age, milk per day, taluk (the village and taluk after unlocking) and distance, and the price on a turmeric tag. No more than two lines of details. Two cards in a row on a phone, three on a small tablet, four on a large one; one less with very large text.
 - **Main button:** full width, turmeric with dark text, 54 px high, with a clear verb such as Call seller or Post animal. One main button per screen.
 - **Contact button:** shows what it costs before the tap, such as Uses 1 contact, 4 left.
 - **Card button:** green with white text, for the main action inside a card, such as Mark as sold.

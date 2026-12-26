@@ -16,6 +16,7 @@ import { VillagePicker } from '../../components/VillagePicker';
 import type { DraftPlace } from '../../drafts/types';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, NO_ME_CHANGES, patch, unwrap, type Schemas } from '../../lib/api';
+import { placeText } from '../../lib/place';
 import { page, text } from '../../styles';
 
 export interface ProfileLink {
@@ -44,7 +45,7 @@ export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { 
 
   const typeName: Record<AccountType, string> = { farmer: app.profile.farmer, trader: app.profile.trader, broker: app.broker.label };
   const savedType = ACCOUNT_TYPES.find((type) => type === user?.account_type) ?? 'farmer';
-  const currentPlace = user?.village ? (language === 'ta' ? user.village.name_ta : user.village.name_en) : null;
+  const currentPlace = user?.village ? placeText(...[user.village, user.taluk, user.district].map((p) => (language === 'ta' ? p?.name_ta : p?.name_en))) : null;
 
   /** The words change at once. The server is told too, because it writes messages and place names in this language. */
   async function changeLanguage(next: Language) {

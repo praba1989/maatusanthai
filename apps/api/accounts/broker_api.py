@@ -10,6 +10,7 @@ from accounts.schemas import BrokerDecisionOut, BrokerSellerIn, BrokerSellerOut,
 from core import audit
 from core.requests import client_ip
 from listings.state_machine import FINAL
+from locations.names import place_line
 
 router = Router(prefix="/me/sellers", tags=["app"])
 admin_router = Router(prefix="/admin/users", tags=["admin"])
@@ -27,7 +28,6 @@ def _rows(broker: User) -> list[BrokerSellerOut]:
 
 def _out(row: BrokerSeller, language: str, open_posts: int) -> BrokerSellerOut:
     village = row.village
-    places = (village, village.taluk, village.taluk.district)
     return BrokerSellerOut(
         id=row.pk,
         name=row.name,
@@ -36,7 +36,7 @@ def _out(row: BrokerSeller, language: str, open_posts: int) -> BrokerSellerOut:
         district_id=village.taluk.district_id,
         taluk_id=village.taluk_id,
         village_id=village.pk,
-        place=", ".join(p.name_en if language == "en" else p.name_ta for p in places),
+        place=place_line((village, village.taluk, village.taluk.district), language),
         open_posts=open_posts,
     )
 

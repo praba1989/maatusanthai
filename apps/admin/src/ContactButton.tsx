@@ -41,7 +41,7 @@ export function ContactButton({ userId }: { userId: number }) {
               <dt>{t.admin.contact.secondPhone}</dt>
               <dd>{c.alternate_phone ? <a href={`tel:${c.alternate_phone}`}>{c.alternate_phone}</a> : '—'}</dd>
               <dt>{t.admin.field.location}</dt>
-              <dd>{[c.village, c.taluk, c.district].filter(Boolean).join(', ') || '—'}</dd>
+              <dd>{[c.village, c.taluk, c.district].filter((name, i, all) => name && name !== all[i - 1]).join(', ') || '—'}</dd>
             </dl>
           )}
           <p className="hint">{t.admin.contact.recorded}</p>

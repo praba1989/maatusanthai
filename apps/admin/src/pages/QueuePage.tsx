@@ -245,7 +245,7 @@ export function ListingDetail({ listing }: { listing: Detail }) {
         <dt>{t.admin.field.price}</dt>
         <dd>{listing.price_paise ? formatRupees(listing.price_paise) : '—'}</dd>
         <dt>{t.admin.field.location}</dt>
-        <dd className={changed('village_id')}>{[listing.village, listing.taluk, listing.district].filter(Boolean).join(', ')}</dd>
+        <dd className={changed('village_id')}>{[listing.village, listing.taluk, listing.district].filter((name, i, all) => name && name !== all[i - 1]).join(', ')}</dd>
         <dt>{t.admin.field.description}</dt>
         <dd className={changed('description')}>{String(edit?.description ?? listing.description)}</dd>
       </dl>

@@ -78,6 +78,24 @@ test('adds a seller only after the broker confirms the consent', async () => {
   expect(allText(tree)).toContain('This number is already in your list');
 });
 
+test('villages with the same name show their taluk, and a code when the taluk is the same too', async () => {
+  const place = (id: number, name: string) => ({ id, lgd_code: `6000${id}`, name_en: name, name_ta: name });
+  const match = (id: number, taluk: { id: number }) => ({ village: place(id, 'Nallur'), taluk, district: place(2, 'Erode'), state: place(1, 'Tamil Nadu') });
+  const [bhavani, gobi] = [place(3, 'Bhavani'), place(4, 'Gobi')];
+  await asBroker({ 'GET /me/sellers': { body: [] }, 'GET /locations/search': { body: [match(5, bhavani), match(6, bhavani), match(7, gobi)] } });
+  const tree = await render(<SellersScreen onBack={jest.fn()} />);
+  await press(tree, 'Add a seller');
+  await press(tree, 'Seller’s village');
+  await type(tree, 'village-search', 'Nal');
+  await act(async () => { await new Promise<void>((resolve) => setTimeout(resolve, 350)); });
+  await flush();
+  const shown = allText(tree);
+  expect(shown).toContain('Nallur (village code 60005)');
+  expect(shown).toContain('Nallur (village code 60006)');
+  expect(shown).not.toContain('60007');
+  expect(shown).toContain('Gobi taluk, Erode district');
+});
+
 test('asks before removing a seller', async () => {
   const calls = await asBroker({ 'GET /me/sellers': { body: [SELLER] }, 'DELETE /me/sellers/8': { status: 409, body: { code: 'seller_has_posts', message: '', details: null } } });
   const tree = await render(<SellersScreen onBack={jest.fn()} />);

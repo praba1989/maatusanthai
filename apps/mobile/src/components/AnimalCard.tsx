@@ -4,6 +4,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { fill, useI18n } from '../i18n';
 import type { Schemas } from '../lib/api';
+import { placeText } from '../lib/place';
 import { useFavourite } from '../lib/favourite';
 import { useMasterData } from '../lib/masterData';
 import { text } from '../styles';
@@ -31,7 +32,7 @@ export function AnimalCard({ card, onPress }: { card: Card; onPress: () => void 
   const facts = [ageText(app, card.age_months), card.milk_litres_per_day ? fill(app.buy.milkShort, { litres: card.milk_litres_per_day }) : null]
     .filter(Boolean)
     .join(' · ');
-  const place = [card.village ?? card.taluk, card.distance_km !== null ? fill(app.buy.distance, { km: card.distance_km }) : null].filter(Boolean).join(' · ');
+  const place = [placeText(card.village, card.taluk), card.distance_km !== null ? fill(app.buy.distance, { km: card.distance_km }) : null].filter(Boolean).join(' · ');
   return (
     <View style={styles.card}>
     <Pressable accessibilityRole="button" accessibilityLabel={`${breed} ${place}`} onPress={onPress} style={({ pressed }) => pressed && styles.pressed}>
@@ -58,7 +59,7 @@ export function AnimalCard({ card, onPress }: { card: Card; onPress: () => void 
         </Text>
         <View style={styles.place}>
           <Icon name="pin" size={14} color={theme.color.textMuted} />
-          <Text style={[text('label'), styles.muted, styles.flex]} numberOfLines={1}>
+          <Text style={[text('label'), styles.muted, styles.flex]} numberOfLines={card.village ? 2 : 1}>
             {place}
           </Text>
         </View>

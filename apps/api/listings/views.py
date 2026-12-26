@@ -7,6 +7,7 @@ from django.utils import timezone
 from listings import media_service
 from listings.models import EditStatus, Listing, ListingEdit, ListingMedia, ListingStatus, MediaStatus
 from listings.schemas import BrokerSellerRef, EditOut, MediaOut, OwnListingOut
+from locations.names import place_line
 
 
 def _media_url(media: ListingMedia) -> str | None:
@@ -42,9 +43,7 @@ def _sale_question(listing: Listing) -> str | None:
 def _place(listing: Listing) -> str:
     if listing.village is None:
         return ""
-    english = listing.seller.language == "en"
-    places = (listing.village, listing.taluk, listing.district)
-    return ", ".join(p.name_en if english else p.name_ta for p in places if p is not None)
+    return place_line((listing.village, listing.taluk, listing.district), listing.seller.language)
 
 
 def own_listing_out(listing: Listing) -> OwnListingOut:

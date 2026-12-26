@@ -8210,6 +8210,7 @@
     },
     "/locations/search": {
       "get": {
+        "description": "The name of a taluk or district lists its villages, after the villages that match by their own name.\nEach match carries its taluk, district and state.",
         "operationId": "get_search_villages",
         "parameters": [
           {
@@ -8268,7 +8269,7 @@
             "description": "Validation Error - Request data failed validation"
           }
         },
-        "summary": "Finds villages by Tamil or English name. Each match carries its taluk, district and state.",
+        "summary": "Finds villages by Tamil or English name, also when it is spelled a little differently.",
         "tags": [
           "locations"
         ]

@@ -6,6 +6,7 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import type { DraftPlace } from '../drafts/types';
 import { fill, useI18n } from '../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../lib/api';
+import { placeText } from '../lib/place';
 import { page, text } from '../styles';
 import { ScreenHeader } from './ScreenHeader';
 import { TextField } from './TextField';
@@ -26,9 +27,15 @@ export function VillagePicker({ value, current, onChange, label }: { /** The sav
   const name = (p: { name_en: string; name_ta: string }) => (language === 'ta' ? p.name_ta : p.name_en);
   const results = useQuery({
     queryKey: ['village-search', term],
-    queryFn: () => unwrap(api.GET('/locations/search', { params: { query: { q: term } } })),
+    queryFn: () => unwrap(api.GET('/locations/search', { params: { query: { q: term, limit: 50 } } })),
     enabled: term.length >= 2,
   });
+
+  /** Two villages of one taluk can share a name. Then the government's village code tells them apart. */
+  function villageName(match: Match) {
+    const same = results.data?.filter((m) => m.taluk.id === match.taluk.id && name(m.village) === name(match.village)) ?? [];
+    return same.length > 1 ? fill(app.location.withCode, { village: name(match.village), code: match.village.lgd_code }) : name(match.village);
+  }
 
   function choose(match: Match) {
     onChange({
@@ -36,7 +43,7 @@ export function VillagePicker({ value, current, onChange, label }: { /** The sav
       districtId: match.district.id,
       talukId: match.taluk.id,
       villageId: match.village.id,
-      label: fill(app.location.chosen, { village: name(match.village), taluk: name(match.taluk), district: name(match.district) }),
+      label: placeText(villageName(match), name(match.taluk), name(match.district)),
     });
     close();
   }
@@ -63,9 +70,9 @@ export function VillagePicker({ value, current, onChange, label }: { /** The sav
             {term.length >= 2 &&
               results.data?.map((match) => (
                 <Pressable key={match.village.id} accessibilityRole="button" onPress={() => choose(match)} style={({ pressed }) => [styles.row, pressed && styles.pressed]}>
-                  <Text style={text('body', 'semibold')}>{name(match.village)}</Text>
+                  <Text style={text('body', 'semibold')}>{villageName(match)}</Text>
                   <Text style={[text('label'), styles.muted]}>
-                    {name(match.taluk)}, {name(match.district)}
+                    {fill(app.location.inTaluk, { taluk: name(match.taluk), district: name(match.district) })}
                   </Text>
                 </Pressable>
               ))}
