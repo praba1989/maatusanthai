@@ -7,6 +7,7 @@ import MapView, { Circle, Marker } from 'react-native-maps';
 import { AnimalGrid } from '../../components/AnimalGrid';
 import { Button } from '../../components/Button';
 import { Icon } from '../../components/Icon';
+import { endless, rowsOf } from '../../components/ListEnd';
 import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
 import { SellBanner } from '../../components/SellBanner';
 import { TypeBar } from '../../components/TypeBar';
@@ -50,7 +51,7 @@ export function BuyHomeScreen({ filters, setFilters, onFilters, onOpen, onPost, 
     refetchOnWindowFocus: () => atTop.current,
     refetchOnReconnect: () => atTop.current,
   });
-  const items = pages.data?.pages.flatMap((p) => p.items) ?? [];
+  const items = rowsOf(pages.data?.pages.map((p) => p.items));
   const [pulling, setPulling] = useState(false);
   const [barAt, setBarAt] = useState(Infinity); // where the line of animal types is in the list
   const [passed, setPassed] = useState(false);
@@ -147,8 +148,7 @@ export function BuyHomeScreen({ filters, setFilters, onFilters, onOpen, onPost, 
             setPassed(y > barAt);
           }}
           scrollEventThrottle={50}
-          onEndReached={() => pages.hasNextPage && !pages.isFetchingNextPage && void pages.fetchNextPage()}
-          onEndReachedThreshold={0.5}
+          {...endless(pages)}
           refreshControl={<RefreshControl refreshing={pulling} onRefresh={() => void pull()} />}
           ListHeaderComponent={
             <View style={styles.header}>

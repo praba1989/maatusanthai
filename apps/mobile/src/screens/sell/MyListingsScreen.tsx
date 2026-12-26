@@ -1,5 +1,5 @@
 import { formatRupees, theme } from '@maatusanthai/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState, type ReactNode } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { useAuth } from '../../auth';
 import { AnimalIcon } from '../../components/AnimalIcon';
 import { Button } from '../../components/Button';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { endless, rowsOf } from '../../components/ListEnd';
 import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
 import { StatusChip } from '../../components/StatusChip';
 import { useDrafts } from '../../drafts/DraftsProvider';
@@ -21,6 +22,8 @@ import { page, text } from '../../styles';
 
 type Listing = Schemas['OwnListingOut'];
 type Row = { kind: 'local'; draft: Draft } | { kind: 'server'; listing: Listing };
+
+const PAGE = 30;
 
 interface Props {
   /** Title and switch of the main screen; it slides away with the list. */
@@ -39,7 +42,14 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
   const [pulling, setPulling] = useState(false);
   const [confirm, setConfirm] = useState<{ message: string; action: () => void } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
-  const listings = useQuery({ queryKey: ['my-listings'], queryFn: () => unwrap(api.GET('/me/listings', { params: { query: {} } })), refetchInterval: REFRESH_MS });
+  const listings = useInfiniteQuery({
+    queryKey: ['my-listings'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => unwrap(api.GET('/me/listings', { params: { query: { limit: PAGE, offset: pageParam } } })),
+    getNextPageParam: (last, all) => (last.length === PAGE ? all.length * PAGE : undefined),
+    refetchInterval: REFRESH_MS,
+  });
+  const own = rowsOf(listings.data?.pages);
   const plans = useQuery({ queryKey: ['products'], queryFn: () => unwrap(api.GET('/products', { params: { query: {} } })) });
 
   // The same page as the Enquiries screen, so opening it is quick.
@@ -107,9 +117,9 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
     else openEditor(listing);
   }
 
-  const serverIds = new Set((listings.data ?? []).map((l) => l.id));
+  const serverIds = new Set(own.map((l) => l.id));
   const localOnly = drafts.filter((d) => d.serverId === null || !serverIds.has(d.serverId));
-  const rows: Row[] = [...localOnly.map((draft) => ({ kind: 'local' as const, draft })), ...(listings.data ?? []).map((listing) => ({ kind: 'server' as const, listing }))];
+  const rows: Row[] = [...localOnly.map((draft) => ({ kind: 'local' as const, draft })), ...own.map((listing) => ({ kind: 'server' as const, listing }))];
   const paymentsOn = plans.data?.payments_on ?? false;
   const postsLeft = plans.data?.posts_left ?? 0;
 
@@ -199,11 +209,12 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
     );
   }
 
-  const live = (listings.data ?? []).filter((l) => l.status === 'live').length;
+  const live = own.filter((l) => l.status === 'live').length;
+  const more = listings.hasNextPage ? '+' : ''; // older ones are not counted yet
   const asked = enquiries.data ? `${enquiries.data.items.length}${enquiries.data.next_cursor ? '+' : ''}` : '–';
   const stats = (
     <View style={styles.stats}>
-      <Stat value={listings.data ? String(live) : '–'} label={app.sell.statLive} />
+      <Stat value={listings.data ? `${live}${more}` : '–'} label={app.sell.statLive} />
       <Stat value={!plans.data ? '–' : paymentsOn ? String(postsLeft) : app.sell.statFree} label={app.sell.statLeft} {...(paymentsOn ? { onPress: onOpenPlans } : {})} />
       <Stat value={asked} label={app.tabs.enquiries} onPress={onOpenEnquiries} />
     </View>
@@ -228,7 +239,7 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
           <View style={styles.list}>{top}</View>
           <Loading />
         </View>
-      ) : listings.isError && localOnly.length === 0 ? (
+      ) : listings.isError && !listings.data && localOnly.length === 0 ? (
         // Without internet a post can still be started; it is kept on the phone.
         <View style={styles.screen}>
           <View style={styles.list}>
@@ -245,6 +256,7 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
       ) : (
         <FlatList
           data={rows}
+          {...endless(listings)}
           keyExtractor={(row) => (row.kind === 'local' ? `l-${row.draft.localId}` : `s-${row.listing.id}`)}
           renderItem={({ item }) => (item.kind === 'local' ? renderLocal(item.draft) : renderServer(item.listing))}
           contentContainerStyle={styles.list}

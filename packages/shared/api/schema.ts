@@ -1089,6 +1089,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Last changed first. A full page means there may be more. */
         get: operations["get_my_listings"];
         put?: never;
         post?: never;
@@ -5770,6 +5771,10 @@ export interface operations {
             query?: {
                 /** @description Parameter status */
                 status?: string;
+                /** @description Parameter limit */
+                limit?: number;
+                /** @description Parameter offset */
+                offset?: number;
             };
             header?: never;
             path?: never;

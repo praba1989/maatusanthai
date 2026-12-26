@@ -1,5 +1,5 @@
 import { formatRupees, theme } from '@maatusanthai/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { FlatList, Linking, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
@@ -7,6 +7,7 @@ import { Avatar } from '../../components/Avatar';
 import { Button } from '../../components/Button';
 import { ChipGroup } from '../../components/ChipGroup';
 import { ConfirmDialog } from '../../components/ConfirmDialog';
+import { endless, rowsOf } from '../../components/ListEnd';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
 import { fill, useI18n } from '../../i18n';
@@ -31,7 +32,14 @@ export function EnquiriesScreen({ initialRole = 'seller', onBack, onOpenListing 
   const [role, setRole] = useState<Role>(initialRole);
   const [message, setMessage] = useState<string | null>(null);
   const [asking, setAsking] = useState<{ id: number; accept: boolean } | null>(null);
-  const list = useQuery({ queryKey: ['enquiries', role], queryFn: () => unwrap(api.GET('/me/enquiries', { params: { query: { role } } })), refetchInterval: REFRESH_MS });
+  const list = useInfiniteQuery({
+    queryKey: ['enquiries', role, 'pages'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => unwrap(api.GET('/me/enquiries', { params: { query: { role, ...(pageParam ? { cursor: pageParam } : {}) } } })),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    refetchInterval: REFRESH_MS,
+  });
+  const items = rowsOf(list.data?.pages.map((p) => p.items));
   const pull = usePull(list.refetch);
   const errorText = (failure: unknown) => (failure instanceof ApiFailure && failure.code === 'offline' ? t.common.offline : t.common.error);
 
@@ -82,13 +90,14 @@ export function EnquiriesScreen({ initialRole = 'seller', onBack, onOpenListing 
       )}
       {list.isPending ? (
         <Loading />
-      ) : list.isError ? (
+      ) : !list.data ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-      ) : list.data.items.length === 0 ? (
+      ) : items.length === 0 ? (
         <Empty message={app.enquiries.empty} />
       ) : (
         <FlatList
-          data={list.data.items}
+          data={items}
+          {...endless(list)}
           keyExtractor={(e) => String(e.id)}
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl {...pull} />}

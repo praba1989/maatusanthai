@@ -1,9 +1,10 @@
 import { theme } from '@maatusanthai/shared';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import React from 'react';
 import { FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../../components/Button';
+import { endless, rowsOf } from '../../components/ListEnd';
 import { RoundButton } from '../../components/RoundButton';
 import { ScreenHeader } from '../../components/ScreenHeader';
 import { Empty, ErrorState, Loading, OfflineBanner } from '../../components/ScreenState';
@@ -19,10 +20,18 @@ type Note = Schemas['NotificationOut'];
 export function NotificationsScreen({ onBack, onGo, onSettings }: { onBack: () => void; onGo: (to: Destination) => void; onSettings: () => void }) {
   const { app } = useI18n();
   const client = useQueryClient();
-  const list = useQuery({ queryKey: ['notifications'], queryFn: () => unwrap(api.GET('/me/notifications', { params: { query: {} } })), refetchInterval: REFRESH_MS });
+  const list = useInfiniteQuery({
+    queryKey: ['notifications', 'pages'],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) => unwrap(api.GET('/me/notifications', { params: { query: pageParam ? { cursor: pageParam } : {} } })),
+    getNextPageParam: (last) => last.next_cursor ?? undefined,
+    refetchInterval: REFRESH_MS,
+  });
+  const items = rowsOf(list.data?.pages.map((p) => p.items));
   const pull = usePull(list.refetch);
   const markRead = useMutation({
-    mutationFn: (ids: number[]) => unwrap(api.POST('/me/notifications/read', { body: { ids } })),
+    mutationFn: (ids: number[] | null) => // null: all of them, also those not loaded yet
+      unwrap(api.POST('/me/notifications/read', { body: { ids } })),
     onSettled: () => void client.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
@@ -31,26 +40,27 @@ export function NotificationsScreen({ onBack, onGo, onSettings }: { onBack: () =
     onGo(destinationFor(note.data));
   }
 
-  const unread = list.data?.items.filter((n) => !n.read).map((n) => n.id) ?? [];
+  const unread = list.data?.pages[0]?.unread ?? 0;
 
   return (
     <View style={styles.screen}>
       <ScreenHeader title={app.notifications.title} onBack={onBack} right={<RoundButton icon="settings" label={app.notifications.settings} onPress={onSettings} />} />
       <OfflineBanner />
-      {unread.length > 0 && (
+      {unread > 0 && (
         <View style={styles.bar}>
-          <Button label={app.notifications.markAllRead} variant="secondary" onPress={() => markRead.mutate(unread)} style={styles.flex} />
+          <Button label={app.notifications.markAllRead} variant="secondary" onPress={() => markRead.mutate(null)} style={styles.flex} />
         </View>
       )}
       {list.isPending ? (
         <Loading />
-      ) : list.isError ? (
+      ) : !list.data ? (
         <ErrorState error={list.error} onRetry={() => void list.refetch()} />
-      ) : list.data.items.length === 0 ? (
+      ) : items.length === 0 ? (
         <Empty message={app.notifications.empty} />
       ) : (
         <FlatList
-          data={list.data.items}
+          data={items}
+          {...endless(list)}
           keyExtractor={(n) => String(n.id)}
           contentContainerStyle={styles.list}
           refreshControl={<RefreshControl {...pull} />}

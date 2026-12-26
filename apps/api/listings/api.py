@@ -78,7 +78,11 @@ def delete_draft(request: Request, listing_id: int) -> None:
 
 
 @router.get("/me/listings", **USER)
-def my_listings(request: Request, status: str | None = None) -> list[OwnListingOut]:
+def my_listings(
+    request: Request, status: str | None = None, limit: int = 100, offset: int = 0
+) -> list[OwnListingOut]:
+    """Last changed first. A full page means there may be more."""
+    limit, offset = max(1, min(limit, 100)), max(0, offset)
     rows = (
         Listing.objects.filter(seller=current_user(request))
         .exclude(status=ListingStatus.REMOVED)
@@ -86,7 +90,9 @@ def my_listings(request: Request, status: str | None = None) -> list[OwnListingO
     )
     if status:
         rows = rows.filter(status=status)
-    return [own_listing_out(listing) for listing in rows.order_by("-updated_at")[:100]]
+    return [
+        own_listing_out(listing) for listing in rows.order_by("-updated_at", "-id")[offset : offset + limit]
+    ]
 
 
 @router.get("/me/listings/{listing_id}", **USER)
