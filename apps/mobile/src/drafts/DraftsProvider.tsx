@@ -19,7 +19,7 @@ interface DraftsState {
   create: () => Draft;
   update: (localId: string, change: (draft: Draft) => Draft) => void;
   discard: (localId: string) => Promise<void>;
-  /** retryFailed: also send files again that failed before. */
+  /** retryFailed: the seller asked. Waits for an upload that is already running, then also sends files again that failed. */
   sync: (localId: string, retryFailed?: boolean) => Promise<void>;
 }
 
@@ -44,7 +44,7 @@ function UserDrafts({ children, userId }: { children: ReactNode; userId: number 
   const [ready, setReady] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const latest = useRef<Draft[]>([]);
-  const syncing = useRef(new Set<string>());
+  const syncing = useRef(new Map<string, Promise<void>>());
 
   useEffect(() => {
     let current = true;
@@ -100,15 +100,15 @@ function UserDrafts({ children, userId }: { children: ReactNode; userId: number 
 
   const sync = useCallback(
     async (localId: string, retryFailed = false) => {
-      if (syncing.current.has(localId)) return;
+      for (let running = syncing.current.get(localId); running; running = syncing.current.get(localId)) {
+        if (!retryFailed) return;
+        await running;
+      }
       const draft = latest.current.find((d) => d.localId === localId);
       if (!draft) return;
-      syncing.current.add(localId);
-      try {
-        await syncDraft(draft, update, retryFailed);
-      } finally {
-        syncing.current.delete(localId);
-      }
+      const work = syncDraft(draft, update, retryFailed).finally(() => syncing.current.delete(localId));
+      syncing.current.set(localId, work);
+      await work;
     },
     [update],
   );

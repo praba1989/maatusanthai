@@ -1,3 +1,5 @@
+import NetInfo from '@react-native-community/netinfo';
+
 import { api, ApiFailure, patch, unwrap, type Schemas } from '../lib/api';
 import { putFile } from '../lib/files';
 import { changedFields, draftFields } from './fields';
@@ -72,7 +74,9 @@ async function uploadMedia(listingId: number, media: DraftMedia, set: (change: P
     try {
       status = await putFile(link.upload_url, link.headers, media.path, (progress) => set({ progress }));
     } catch {
-      set({ state: 'waiting', progress: 0 }); // offline: try again when the internet is back
+      // Without internet it is sent later by itself. With internet the seller must know that it did not arrive.
+      if ((await NetInfo.fetch()).isConnected) throw new ApiFailure(0, 'upload_failed');
+      set({ state: 'waiting', progress: 0 });
       return;
     }
     if (status < 200 || status >= 300) throw new ApiFailure(status, 'upload_failed');

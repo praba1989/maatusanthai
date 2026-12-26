@@ -163,6 +163,8 @@ export const appEn = {
     uploadFailed: 'Upload failed',
     waitingForInternet: 'Will upload when internet is back',
     processing: 'Getting ready…',
+    uploadStopped: 'A photo or video did not arrive. Check your internet and send again.',
+    stillPreparing: 'The video needs a little more time. Your post is saved. Send it again after a few minutes.',
     remove: 'Remove',
     retry: 'Try again',
     declaration: 'I declare that:',

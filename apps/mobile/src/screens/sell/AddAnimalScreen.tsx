@@ -75,10 +75,14 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     if (code === 'animal_too_young') return app.add.tooYoung;
     if (code === 'phone_number_in_text') return app.add.descriptionHint;
     if (code === 'offline') return app.offlineSaved;
+    if (code === 'upload_failed') return app.add.uploadStopped;
+    if (code === 'media_not_ready') return app.add.stillPreparing;
     if (code === 'broker_rejected') return app.broker.errors.broker_rejected;
     return t.common.error;
   };
-  const shown = message ?? (current.syncError ? reasonFor(current.syncError) : null);
+  // While sending, the seller sees how far the photos and the video are.
+  const uploading = busy ? current.media.find((m) => m.state === 'uploading') : undefined;
+  const shown = uploading ? fill(app.add.uploading, { percent: Math.round(uploading.progress * 100) }) : message ?? (current.syncError ? reasonFor(current.syncError) : null);
   const type = master.typeById(current.animalTypeId);
   const name = (item: { name_en: string; name_ta: string }) => (language === 'ta' ? item.name_ta : item.name_en);
 
@@ -161,6 +165,15 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     if (media.path) await deleteFile(media.path);
   }
 
+  /** Sends every change and file, waiting for uploads that are still running. Gives the post's number on the server. */
+  async function sendAll(): Promise<number> {
+    await sync(localId, true);
+    const fresh = get(localId) ?? current; // the latest copy, after the sync above
+    if (fresh.syncError) throw new ApiFailure(400, fresh.syncError); // the server refused a change: do not send the old details
+    if (fresh.serverId === null || fresh.media.some((m) => m.state !== 'uploaded')) throw new ApiFailure(0, 'upload_failed');
+    return fresh.serverId;
+  }
+
   /** Saves the post for the broker alone: no approval, and buyers never see it. */
   async function keepPrivate() {
     if (!online) {
@@ -170,14 +183,8 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     setBusy(true);
     setMessage(null);
     try {
-      await sync(localId, true);
-      const fresh = get(localId) ?? current;
-      if (fresh.syncError) throw new ApiFailure(400, fresh.syncError);
-      if (fresh.serverId === null || fresh.media.some((m) => m.state !== 'uploaded')) {
-        setMessage(fresh.media.some((m) => m.state === 'failed') ? app.add.uploadFailed : app.add.processing);
-        return;
-      }
-      await unwrap(api.PATCH('/listings/{listing_id}', { params: { path: { listing_id: fresh.serverId } }, body: patch(NO_LISTING_CHANGES, { is_private: true }) }));
+      const listingId = await sendAll();
+      await unwrap(api.PATCH('/listings/{listing_id}', { params: { path: { listing_id: listingId } }, body: patch(NO_LISTING_CHANGES, { is_private: true }) }));
       await discard(localId);
       void client.invalidateQueries({ queryKey: ['my-listings'] });
       onDone();
@@ -200,21 +207,14 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     setBusy(true);
     setMessage(null);
     try {
-      await sync(localId, true);
-      const fresh = get(localId) ?? current; // the latest copy, after the sync above
-      if (fresh.syncError) throw new ApiFailure(400, fresh.syncError); // the server refused a change: do not send the old details
-      if (fresh.serverId === null || fresh.media.some((m) => m.state !== 'uploaded')) {
-        setMessage(fresh.media.some((m) => m.state === 'failed') ? app.add.uploadFailed : app.add.processing);
-        return;
-      }
-      const listingId = fresh.serverId;
+      const listingId = await sendAll();
       // Photos are processed on the server; wait a little if they are not ready yet.
       for (let attempt = 0; ; attempt += 1) {
         try {
           await unwrap(api.POST('/listings/{listing_id}/submit', { params: { path: { listing_id: listingId } }, body: { declaration_accepted: true, declaration_version: master.declarationVersion } }));
           break;
         } catch (failure) {
-          if (failure instanceof ApiFailure && failure.code === 'media_not_ready' && attempt < 10) {
+          if (failure instanceof ApiFailure && failure.code === 'media_not_ready' && attempt < 40) {
             setMessage(app.add.processing);
             await new Promise<void>((resolve) => setTimeout(() => resolve(), 3000));
             continue;
@@ -342,7 +342,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
         )}
 
         {shown && (
-          <Text style={[text('body'), styles.message]} accessibilityRole="alert">
+          <Text style={[text('body'), busy ? styles.muted : styles.message]} accessibilityRole="alert">
             {shown}
           </Text>
         )}
