@@ -1,11 +1,12 @@
 import { theme } from '@maatusanthai/shared';
-import React, { useEffect, useState } from 'react';
-import { Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import React from 'react';
+import { Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useI18n } from '../i18n';
 import { text } from '../styles';
 import { Icon, type IconName } from './Icon';
+import { useBottomRoom, useKeyboardHeight } from './Room';
 
 export type Tab = 'home' | 'enquiries' | 'saved' | 'me';
 
@@ -20,16 +21,14 @@ const TABS: { tab: Tab; icon: IconName }[] = [
 export function BottomNav({ current, onTab, onPost }: { current: Tab; onTab: (tab: Tab) => void; onPost: () => void }) {
   const { app } = useI18n();
   const insets = useSafeAreaInsets();
-  const [typing, setTyping] = useState(false);
-  useEffect(() => {
-    const shown = Keyboard.addListener('keyboardDidShow', () => setTyping(true));
-    const hidden = Keyboard.addListener('keyboardDidHide', () => setTyping(false));
-    return () => {
-      shown.remove();
-      hidden.remove();
-    };
-  }, []);
-  if (typing) return null; // room for the keyboard on small phones
+  const typing = useKeyboardHeight() > 0;
+  const room = useBottomRoom();
+  // No menu while typing: that leaves more of a small phone for the page.
+  if (typing) return Platform.OS === 'android' ? <View style={{ height: room }} testID="keyboard-room" /> : null;
+
+  // The line at the bottom of an iPhone is thin, so the menu may come close to it. Android can have real buttons
+  // there: the menu must stay fully above them.
+  const below = Platform.OS === 'android' ? insets.bottom + theme.space[0] : insets.bottom - theme.space[2];
 
   const item = ({ tab, icon }: { tab: Tab; icon: IconName }) => {
     const selected = tab === current;
@@ -44,7 +43,7 @@ export function BottomNav({ current, onTab, onPost }: { current: Tab; onTab: (ta
     );
   };
   return (
-    <View style={[styles.wrap, { paddingBottom: Math.max(insets.bottom - theme.space[2], theme.space[2]) }]}>
+    <View testID="bottom-nav" style={[styles.wrap, { paddingBottom: Math.max(below, theme.space[2]) }]}>
       <View style={styles.bar} accessibilityRole="tablist">
         {TABS.slice(0, 2).map(item)}
         <Pressable accessibilityRole="button" accessibilityLabel={app.sell.addAnimal} onPress={onPost} style={({ pressed }) => [styles.plus, pressed && styles.pressed]} testID="tab-post">

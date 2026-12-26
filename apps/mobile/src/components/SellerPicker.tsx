@@ -8,6 +8,7 @@ import { useI18n } from '../i18n';
 import { api, unwrap } from '../lib/api';
 import { page, text } from '../styles';
 import { Button } from './Button';
+import { Room } from './Room';
 import { ScreenHeader } from './ScreenHeader';
 import { ErrorState, Loading } from './ScreenState';
 import { SELLERS_KEY, SellerForm, type Seller } from './SellerForm';
@@ -43,7 +44,7 @@ export function SellerPicker({ value, onChange }: Props) {
         <Text style={[text('body', shown ? 'semibold' : 'regular'), shown ? styles.chosen : styles.muted]}>{shown ?? app.broker.choose}</Text>
       </Pressable>
       <Modal visible={open} animationType="none" onRequestClose={() => (adding ? setAdding(false) : close())} supportedOrientations={['portrait', 'landscape']}>
-        <View style={styles.sheet}>
+        <Room>
           <ScreenHeader title={adding ? app.broker.add : app.broker.whose} onBack={() => (adding ? setAdding(false) : close())} />
           <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
             {adding ? (
@@ -67,7 +68,7 @@ export function SellerPicker({ value, onChange }: Props) {
               </>
             )}
           </ScrollView>
-        </View>
+        </Room>
       </Modal>
     </View>
   );
@@ -76,7 +77,6 @@ export function SellerPicker({ value, onChange }: Props) {
 const styles = StyleSheet.create({
   wrap: { gap: theme.space[1] },
   field: { minHeight: theme.touchTarget, justifyContent: 'center', borderWidth: 1, borderColor: theme.color.borderInput, borderRadius: theme.radius.tile, paddingHorizontal: theme.space[3], paddingVertical: theme.space[2], backgroundColor: theme.color.surface },
-  sheet: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[2] },
   chosen: { color: theme.color.primary },
   muted: { color: theme.color.textMuted },

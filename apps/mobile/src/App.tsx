@@ -1,12 +1,14 @@
+import { theme } from '@maatusanthai/shared';
 import { createNavigationContainerRef, NavigationContainer, StackActions } from '@react-navigation/native';
 import { createNativeStackNavigator, type NativeStackScreenProps } from '@react-navigation/native-stack';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { useCallback, useEffect, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthProvider, useAuth } from './auth';
 import { BottomNav, type Tab } from './components/BottomNav';
+import { Room } from './components/Room';
 import { Loading } from './components/ScreenState';
 import { DraftsProvider, useDrafts } from './drafts/DraftsProvider';
 import { I18nProvider, useI18n } from './i18n';
@@ -65,10 +67,14 @@ function usePost() {
   };
 }
 
+/** These pages have the menu at the bottom, which leaves the room itself. */
+const WITH_NAV: ReadonlySet<string> = new Set<keyof RootStackParamList>(['Home', 'Favourites', 'Enquiries', 'Profile']);
+
 /** A main page with the menu below it. Home always stays underneath, so its list keeps its place. */
 function WithNav({ tab, children }: { tab: Tab; children: ReactNode }) {
   const { mode } = useViewMode();
   const post = usePost();
+  const { left, right } = useSafeAreaInsets();
   function open(next: Tab) {
     if (next === tab) return;
     if (next === 'home') return navigation.dispatch(StackActions.popToTop());
@@ -77,7 +83,7 @@ function WithNav({ tab, children }: { tab: Tab; children: ReactNode }) {
     else go(next === 'saved' ? 'Favourites' : 'Profile');
   }
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, { paddingLeft: left, paddingRight: right }]}>
       <View style={styles.page}>{children}</View>
       <BottomNav current={tab} onTab={open} onPost={post} />
     </View>
@@ -135,7 +141,7 @@ function SignedIn() {
 
   return (
     <NavigationContainer ref={navigation}>
-      <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }}>
+      <Stack.Navigator screenOptions={{ headerShown: false, animation: 'none' }} screenLayout={({ route, children }) => (WITH_NAV.has(route.name) ? children : <Room>{children}</Room>)}>
         <Stack.Screen name="Home" component={HomeRoute} />
         <Stack.Screen name="Filters" component={FiltersRoute} />
         <Stack.Screen name="Detail">
@@ -196,7 +202,7 @@ export function Gate() {
   if (!user) return <LoginScreen />;
   // Exactly false: details saved by an older version of the app do not say.
   if (user.has_pin === false) return <SetPinScreen />;
-  if (!user.profile_complete) return <ProfileScreen setup />;
+  if (!user.profile_complete) return <Room><ProfileScreen setup /></Room>;
   return <SignedIn />;
 }
 
@@ -224,4 +230,4 @@ export default function App({ hasMap = true }: { hasMap?: boolean }) {
   );
 }
 
-const styles = StyleSheet.create({ page: { flex: 1 } });
+const styles = StyleSheet.create({ page: { flex: 1, backgroundColor: theme.color.cream } });

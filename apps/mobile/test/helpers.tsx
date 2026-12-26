@@ -10,7 +10,7 @@ import { I18nProvider } from '../src/i18n';
 import { setAccessToken, setRefreshToken } from '../src/lib/tokens';
 import { ViewModeProvider } from '../src/viewMode';
 
-const metrics = { frame: { x: 0, y: 0, width: 360, height: 640 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
+export const metrics = { frame: { x: 0, y: 0, width: 360, height: 640 }, insets: { top: 0, left: 0, right: 0, bottom: 0 } };
 
 type Handler = (body: unknown, url: URL) => { status?: number; body: unknown };
 export type Routes = Record<string, Handler | { status?: number; body: unknown }>;
@@ -72,12 +72,12 @@ export async function flush(): Promise<void> {
   }
 }
 
-export async function render(element: ReactElement, language: 'ta' | 'en' | null = 'en'): Promise<ReactTestRenderer.ReactTestRenderer> {
+export async function render(element: ReactElement, language: 'ta' | 'en' | null = 'en', insets = metrics.insets): Promise<ReactTestRenderer.ReactTestRenderer> {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity }, mutations: { retry: false } } });
   const queryClient = client;
   await act(async () => {
     tree = ReactTestRenderer.create(
-      <SafeAreaProvider initialMetrics={metrics}>
+      <SafeAreaProvider initialMetrics={{ ...metrics, insets }}>
         <QueryClientProvider client={queryClient}>
           <I18nProvider {...(language ? { initial: language } : {})}>
             <AuthProvider>

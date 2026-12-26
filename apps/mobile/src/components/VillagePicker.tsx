@@ -8,6 +8,7 @@ import { fill, useI18n } from '../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../lib/api';
 import { placeText } from '../lib/place';
 import { page, text } from '../styles';
+import { Room } from './Room';
 import { ScreenHeader } from './ScreenHeader';
 import { TextField } from './TextField';
 
@@ -61,9 +62,9 @@ export function VillagePicker({ value, current, onChange, label }: { /** The sav
         <Text style={[text('body', shown ? 'semibold' : 'regular'), shown ? styles.chosen : styles.muted]}>{shown ?? app.location.searchVillage}</Text>
       </Pressable>
       <Modal visible={open} animationType="none" onRequestClose={close} supportedOrientations={['portrait', 'landscape']}>
-        <View style={styles.sheet}>
+        <Room>
           <ScreenHeader title={label} onBack={close} />
-          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets>
             <TextField label={app.location.searchVillage} value={query} onChangeText={setQuery} autoFocus testID="village-search" />
             {term.length >= 2 && results.isError && <Text style={[text('label'), styles.error]}>{results.error instanceof ApiFailure && results.error.code === 'offline' ? t.common.offline : t.common.error}</Text>}
             {term.length >= 2 && results.data?.length === 0 && <Text style={[text('label'), styles.muted]}>{app.location.noResults}</Text>}
@@ -77,7 +78,7 @@ export function VillagePicker({ value, current, onChange, label }: { /** The sav
                 </Pressable>
               ))}
           </ScrollView>
-        </View>
+        </Room>
       </Modal>
     </View>
   );
@@ -86,7 +87,6 @@ export function VillagePicker({ value, current, onChange, label }: { /** The sav
 const styles = StyleSheet.create({
   wrap: { gap: theme.space[1] },
   field: { minHeight: theme.touchTarget, justifyContent: 'center', borderWidth: 1, borderColor: theme.color.borderInput, borderRadius: theme.radius.tile, paddingHorizontal: theme.space[3], paddingVertical: theme.space[2], backgroundColor: theme.color.surface },
-  sheet: { flex: 1, backgroundColor: theme.color.cream },
   body: { ...page, padding: theme.space[4], gap: theme.space[2] },
   chosen: { color: theme.color.primary },
   muted: { color: theme.color.textMuted },

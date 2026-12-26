@@ -2,7 +2,6 @@ import { formatRupees, theme } from '@maatusanthai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useState } from 'react';
 import { FlatList, Image, Keyboard, Linking, ScrollView, Share, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ageText } from '../../components/AnimalCard';
 import { AnimalIcon } from '../../components/AnimalIcon';
@@ -46,7 +45,6 @@ interface Props {
 export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries }: Props) {
   const { app, t } = useI18n();
   const photoWidth = Math.min(useWindowDimensions().width, PAGE_WIDTH) - theme.space[3] * 2 - theme.space[1] * 2;
-  const insets = useSafeAreaInsets();
   const [photo, setPhoto] = useState(0);
   const master = useMasterData();
   const client = useQueryClient();
@@ -264,7 +262,7 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
       </ScrollView>
       <MessageBar message={message} />
       {!card.is_own && (
-        <View style={[styles.bottom, { paddingBottom: Math.max(insets.bottom, theme.space[2]) }]}>
+        <View style={styles.bottom}>
           {contact && (
             <View style={styles.numbers}>
               <Text style={text('label', 'semibold')}>{app.detail.contactShown}</Text>
@@ -342,7 +340,7 @@ const styles = StyleSheet.create({
   muted: { color: theme.color.textMuted },
   seller: { backgroundColor: theme.color.surface, borderRadius: theme.radius.panel, padding: theme.space[3], gap: theme.space[2] },
   sellerRow: { flexDirection: 'row', alignItems: 'center', gap: theme.space[2] },
-  bottom: { ...page, paddingHorizontal: theme.space[3], paddingTop: theme.space[1], gap: theme.space[1], backgroundColor: theme.color.cream },
+  bottom: { ...page, paddingHorizontal: theme.space[3], paddingTop: theme.space[1], paddingBottom: theme.space[2], gap: theme.space[1], backgroundColor: theme.color.cream },
   numbers: { backgroundColor: theme.color.surface, borderRadius: theme.radius.tile, paddingHorizontal: theme.space[3], paddingVertical: theme.space[1] },
   row: { flexDirection: 'row', alignItems: 'center', gap: theme.space[2] },
   flex: { flex: 1 },
