@@ -102,6 +102,8 @@ android {
         // The Maps key comes from GOOGLE_MAPS_API_KEY in the repository's .env (or the build
         // machine's environment). Restrict it in Google Cloud to this app's package and signing key.
         manifestPlaceholders = [MAPS_API_KEY: readEnvValue("GOOGLE_MAPS_API_KEY")]
+        // Without a key the app leaves its maps out (src/lib/maps.ts).
+        buildConfigField "boolean", "HAS_MAPS_KEY", readEnvValue("GOOGLE_MAPS_API_KEY") ? "true" : "false"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         // Google Play refuses a number it has seen before; the GitHub build counts up by itself.

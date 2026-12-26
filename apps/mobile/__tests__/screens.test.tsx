@@ -5,6 +5,7 @@ import { FlatList } from 'react-native';
 import { act, type ReactTestRenderer } from 'react-test-renderer';
 
 import { Gate } from '../src/App';
+import { MapsContext } from '../src/lib/maps';
 import { LoginScreen } from '../src/screens/auth/LoginScreen';
 import { BuyHomeScreen } from '../src/screens/buy/BuyHomeScreen';
 import { NO_FILTERS } from '../src/screens/buy/filters';
@@ -406,6 +407,13 @@ describe('the animal list', () => {
     await backToTheApp();
     expect(shown(tree)).toEqual([2, 1]);
     expect(allText(tree)).toContain('1 new');
+  });
+
+  test('the map is offered only in a build that has one', async () => {
+    mockApi({ 'GET /master-data': { body: MASTER }, 'GET /listings': page(1) });
+    const mapButton = (tree: ReactTestRenderer) => tree.root.findAll((n) => n.props.testID === 'map-or-list').length > 0;
+    expect(mapButton(await render(<List />))).toBe(true);
+    expect(mapButton(await render(<MapsContext.Provider value={false}><List /></MapsContext.Provider>))).toBe(false);
   });
 
   test('the heart changes the card without loading the list again', async () => {

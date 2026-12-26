@@ -51,7 +51,7 @@ jobs:
           else
             echo "::warning::GOOGLE_SERVICES_JSON is not set: this build gets no push messages"
           fi
-          [ -n "$GOOGLE_MAPS_API_KEY" ] || echo "::warning::GOOGLE_MAPS_API_KEY is not set: the map stays empty"
+          [ -n "$GOOGLE_MAPS_API_KEY" ] || echo "::warning::GOOGLE_MAPS_API_KEY is not set: this build has no maps, sellers use their phone's location"
           if [ -n "$KEYSTORE" ]; then
             printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.keystore"
             echo "UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"

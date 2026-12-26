@@ -10,6 +10,7 @@ import { BottomNav, type Tab } from './components/BottomNav';
 import { Loading } from './components/ScreenState';
 import { DraftsProvider, useDrafts } from './drafts/DraftsProvider';
 import { I18nProvider, useI18n } from './i18n';
+import { MapsContext } from './lib/maps';
 import { watchAppState } from './lib/refresh';
 import type { Destination } from './lib/routing';
 import { usePush } from './lib/usePush';
@@ -199,24 +200,27 @@ export function Gate() {
   return <SignedIn />;
 }
 
-export default function App() {
+/** hasMap comes from MainActivity.kt; iOS does not send it, because Apple's map needs no key. */
+export default function App({ hasMap = true }: { hasMap?: boolean }) {
   useEffect(watchAppState, []);
   return (
-    <SafeAreaProvider>
-      <QueryClientProvider client={queryClient}>
-        <I18nProvider>
-          <AuthProvider>
-            <ViewModeProvider>
-              <DraftsProvider>
-                <FiltersProvider>
-                  <Gate />
-                </FiltersProvider>
-              </DraftsProvider>
-            </ViewModeProvider>
-          </AuthProvider>
-        </I18nProvider>
-      </QueryClientProvider>
-    </SafeAreaProvider>
+    <MapsContext.Provider value={hasMap}>
+      <SafeAreaProvider>
+        <QueryClientProvider client={queryClient}>
+          <I18nProvider>
+            <AuthProvider>
+              <ViewModeProvider>
+                <DraftsProvider>
+                  <FiltersProvider>
+                    <Gate />
+                  </FiltersProvider>
+                </DraftsProvider>
+              </ViewModeProvider>
+            </AuthProvider>
+          </I18nProvider>
+        </QueryClientProvider>
+      </SafeAreaProvider>
+    </MapsContext.Provider>
   );
 }
 

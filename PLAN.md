@@ -190,6 +190,7 @@ Decided on 2026-12-24.
 - The exact pin is returned only after the seller accepts that buyer's visit request.
 - Distances in search are measured to the approximate point, never to the exact pin, so that searching from many places does not give the pin away.
 - The map shows a circle for the area, not a pin.
+- Decided on 2026-12-26: no Google Maps key for now, because it needs a billing account. An Android build without the key has no map: the seller stands near the animal and presses "Use my location". The maps come back in a build that has the key.
 
 ### Public website
 

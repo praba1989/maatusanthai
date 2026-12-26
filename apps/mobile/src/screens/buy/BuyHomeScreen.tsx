@@ -12,6 +12,7 @@ import { SellBanner } from '../../components/SellBanner';
 import { TypeBar } from '../../components/TypeBar';
 import { fill, useI18n } from '../../i18n';
 import { api, unwrap, type Schemas } from '../../lib/api';
+import { useHasMap } from '../../lib/maps';
 import { useMasterData } from '../../lib/masterData';
 import { regionFor } from '../../lib/region';
 import { REFRESH_MS } from '../../lib/refresh';
@@ -36,6 +37,7 @@ interface Props {
 export function BuyHomeScreen({ filters, setFilters, onFilters, onOpen, onPost, top, shortTop }: Props) {
   const { app } = useI18n();
   const master = useMasterData();
+  const hasMap = useHasMap();
   const [view, setView] = useState<'list' | 'map'>('list');
   const list = useRef<FlatList<Schemas['CardOut']>>(null);
   const atTop = useRef(true);
@@ -93,7 +95,7 @@ export function BuyHomeScreen({ filters, setFilters, onFilters, onOpen, onPost, 
       <Text style={[text('heading', 'semibold'), styles.flex]} accessibilityRole="header">
         {filters.distance ? app.buy.nearMe : (filters.place?.label ?? app.home.newest)}
       </Text>
-      {items.length > 0 && (
+      {hasMap && items.length > 0 && (
         <Pressable accessibilityRole="button" onPress={() => { setPassed(false); setView(view === 'list' ? 'map' : 'list'); }} style={styles.mapLink} testID="map-or-list">
           <Icon name={view === 'list' ? 'map' : 'list'} size={20} color={theme.color.primary} />
           <Text style={[text('label', 'semibold'), styles.green]}>{view === 'list' ? app.buy.map : app.buy.list}</Text>

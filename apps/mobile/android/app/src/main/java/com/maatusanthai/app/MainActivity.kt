@@ -1,5 +1,6 @@
 package com.maatusanthai.app
 
+import android.os.Bundle
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultReactActivityDelegate
@@ -16,5 +17,9 @@ class MainActivity : ReactActivity() {
    * Returns the instance of the [ReactActivityDelegate].
    */
   override fun createReactActivityDelegate(): ReactActivityDelegate =
-      DefaultReactActivityDelegate(this, mainComponentName)
+      object : DefaultReactActivityDelegate(this, mainComponentName) {
+        /** Reaches App.tsx as a prop. */
+        override fun getLaunchOptions(): Bundle =
+            Bundle().apply { putBoolean("hasMap", BuildConfig.HAS_MAPS_KEY) }
+      }
 }

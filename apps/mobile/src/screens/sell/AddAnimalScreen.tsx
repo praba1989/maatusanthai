@@ -21,6 +21,7 @@ import type { Draft, MediaKind } from '../../drafts/types';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, patch, unwrap } from '../../lib/api';
 import { deleteFile } from '../../lib/files';
+import { useHasMap } from '../../lib/maps';
 import { useMasterData } from '../../lib/masterData';
 import { pickMedia, type PickSource } from '../../lib/pickMedia';
 import { page, text } from '../../styles';
@@ -33,6 +34,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
   const { app, t, language } = useI18n();
   const { user } = useAuth();
   const master = useMasterData();
+  const hasMap = useHasMap();
   const client = useQueryClient();
   const online = useOnline();
   const { drafts, get, update, sync, discard } = useDrafts();
@@ -85,7 +87,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     age: app.add.ageYears,
     price: app.add.price,
     place: app.profile.village,
-    point: app.location.pinTitle,
+    point: hasMap ? app.location.pinTitle : app.location.hereTitle,
     photo: app.add.photosNeeded,
   };
 
