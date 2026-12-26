@@ -36,6 +36,8 @@ jobs:
       - run: corepack enable
       - run: pnpm install --frozen-lockfile
 
+      # The app uses the compiled shared package (theme and texts), which is not in Git.
+      - run: pnpm --filter @maatusanthai/shared build
       - name: Check the app
         run: pnpm --filter @maatusanthai/mobile typecheck && pnpm --filter @maatusanthai/mobile test
 
