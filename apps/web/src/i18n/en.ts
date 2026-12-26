@@ -65,10 +65,10 @@ export const en = {
     byBroker: 'Sold by a broker',
   },
   home: {
-    title: 'Buy and sell cows, bulls, buffaloes, goats and sheep in Tamil Nadu',
+    title: 'Cows, bulls, buffaloes, goats and sheep for sale in Tamil Nadu',
     description:
       'MaatuSanthai is a cattle market for Tamil Nadu. See animals for sale in your district with photos, price and age. Every post is checked before it is shown.',
-    headline: 'Find your next animal without travelling to every market',
+    headline: 'Cows and goats for sale in Tamil Nadu, without travelling to every market',
     intro: 'See cows, bulls, buffaloes, goats and sheep for sale in your district, with photos and prices.',
     seeAnimals: 'See animals',
     sellAnimal: 'Sell an animal',
@@ -194,7 +194,6 @@ export const en = {
   },
   unavailable: { title: 'Please try again in a few minutes', body: 'We cannot show the animals right now.' },
   toBeAdded: '[To be added before launch]',
-  legalDraft: 'Draft. A lawyer still has to check this text.',
   legalDate: 'Last updated: {date}',
   contact: {
     name: 'Business name',

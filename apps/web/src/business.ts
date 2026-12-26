@@ -1,6 +1,7 @@
 /**
  * Public business details. Fill these in before the site goes live; none of them are secret.
- * While a value is null, the pages show a clear "to be added" note and search engines stay blocked.
+ * While a value is null, the pages show a clear "to be added" note. Search engines stay blocked until the
+ * required ones are filled in, and stay away from the legal pages until the lawyer's check has a date.
  */
 export interface Business {
   legalName: string | null;
@@ -22,10 +23,14 @@ export const business: Business = {
   address: 'Tirupathur, Tamil Nadu 635602',
   email: 'support@maatusanthai.com',
   phone: null,
-  grievanceOfficer: null,
+  grievanceOfficer: 'Hemapriya P',
   playStoreUrl: null,
   legalCheckedOn: null,
 };
 
-const required = ['legalName', 'address', 'email', 'grievanceOfficer', 'legalCheckedOn'] as const;
+const required = ['legalName', 'address', 'email', 'grievanceOfficer'] as const;
 export const missingDetails: readonly string[] = required.filter((key) => !business[key]);
+
+/** Pages search engines must not list yet: the legal text, until a lawyer has checked it. */
+export const hiddenPages = (details: Pick<Business, 'legalCheckedOn'>): readonly string[] =>
+  details.legalCheckedOn ? [] : ['privacy', 'terms', 'delete-account'];

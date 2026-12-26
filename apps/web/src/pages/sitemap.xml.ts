@@ -1,9 +1,10 @@
 import type { APIRoute } from 'astro';
+import { business, hiddenPages } from '../business.ts';
 import { getDistricts, getGroups, getSitemap, getTypes } from '../lib/api.ts';
 import { sitemapXml, type SitemapPage } from '../lib/sitemap.ts';
 import { slug } from '../lib/urls.ts';
 
-const FIXED = ['', 'sell', 'buy', 'safety', 'faq', 'contact', 'privacy', 'terms', 'delete-account'];
+const FIXED = ['', 'sell', 'buy', 'safety', 'faq', 'contact', 'privacy', 'terms', 'delete-account'].filter((page) => !hiddenPages(business).includes(page));
 
 /** Only pages worth finding: lists that have animals now, and every live animal. */
 export const GET: APIRoute = async ({ site, url }) => {

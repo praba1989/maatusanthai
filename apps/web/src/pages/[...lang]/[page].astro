@@ -1,7 +1,7 @@
 ---
 // The text pages: how to sell and buy, safety, questions, contact and the legal pages.
 import { fill } from '@maatusanthai/shared';
-import { business } from '../../business.ts';
+import { business, hiddenPages } from '../../business.ts';
 import AppLink from '../../components/AppLink.astro';
 import Crumbs from '../../components/Crumbs.astro';
 import { text } from '../../i18n/index.ts';
@@ -41,12 +41,11 @@ const jsonLd =
     : undefined;
 ---
 
-<Base lang={lang} page={page} title={content.title} description={content.description} jsonLd={jsonLd} type="article">
+<Base lang={lang} page={page} title={content.title} description={content.description} jsonLd={jsonLd} index={!hiddenPages(business).includes(page)} type="article">
   <div class="wrap">
     <Crumbs items={[{ name: t.list.crumbHome, href: path(lang) }, { name: content.title, href: path(lang, page) }]} />
     <article class="prose">
       <h1>{content.title}</h1>
-      {legal && !business.legalCheckedOn && <p class="draft">{t.legalDraft}</p>}
       {legal && business.legalCheckedOn && <p class="muted">{fill(t.legalDate, { date: business.legalCheckedOn })}</p>}
       {content.intro && (page !== 'contact' || business.email) && <p class="lead">{content.intro}</p>}
       {

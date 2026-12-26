@@ -184,7 +184,7 @@ animals and keeps each answer for a minute.
 
 Search engines are blocked by default, so staging never shows up in Google. To open production:
 
-1. Fill in `apps/web/src/business.ts` (name, address, email, grievance officer, date of the lawyer's check) and commit it.
+1. Fill in `apps/web/src/business.ts` (name, address, email, grievance officer) and commit it. The legal pages stay out of search results until `legalCheckedOn` has the date of the lawyer's check.
 2. Set `WEB_ALLOW_INDEXING=true` in `deploy/.env` on the production server only, then deploy. The build stops if a detail is missing.
 3. Add the domain in Google Search Console and send it `https://<domain>/sitemap.xml`.
 4. When the app is on the Play Store, set `playStoreUrl` in the same file: the "coming soon" text becomes a button.

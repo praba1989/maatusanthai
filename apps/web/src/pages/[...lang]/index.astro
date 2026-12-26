@@ -172,7 +172,8 @@ const jsonLd = {
       </div>
       {newest === null && <p>{t.home.unavailable}</p>}
       {newest?.length === 0 && <p>{t.home.empty}</p>}
-      <div class="rail" data-rail>
+      {/* The made-up examples must not be quoted in search results. */}
+      <div class="rail" data-rail data-nosnippet={newest?.length ? undefined : ''}>
         {!newest?.length && <SampleList lang={lang} each={2} />}
         {
           newest && newest.length > 0 && (

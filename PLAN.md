@@ -200,6 +200,7 @@ Decided on 2026-12-23: people can see live animals on the website without loggin
 - Contacting a seller happens only in the app, after login.
 - A post that is sold, on hold or removed leaves the website within about a minute (up to 10 minutes if the API is down).
 - Search engines are blocked until the business details in `apps/web/src/business.ts` are filled in and `WEB_ALLOW_INDEXING=true`.
+- Decided on 2026-12-26: the main pages open to search engines before the lawyer's check. The privacy, terms and delete-account pages stay out of search results until `legalCheckedOn` has a date.
 
 ### Plans
 
