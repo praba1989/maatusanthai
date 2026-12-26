@@ -106,7 +106,7 @@ export const appEn = {
   sell: {
     statLive: 'Live',
     statLeft: 'Posts left',
-    statFree: '5000', // only a number to show: posting has no limit while payments are off
+    statFree: '100', // only a number to show: posting has no limit while payments are off
     myListings: 'My animals',
     addAnimal: 'Post animal',
     emptyTitle: 'You have not posted an animal yet.',

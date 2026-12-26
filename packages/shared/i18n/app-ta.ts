@@ -110,7 +110,7 @@ export const appTa: Widen<typeof appEn> = {
   sell: {
     statLive: 'விற்பனையில்',
     statLeft: 'பதிவு மீதம்',
-    statFree: '5000', // only a number to show: posting has no limit while payments are off
+    statFree: '100', // only a number to show: posting has no limit while payments are off
     myListings: 'என் கால்நடைகள்',
     addAnimal: 'கால்நடையைப் பதிவிடு',
     emptyTitle: 'நீங்கள் இன்னும் கால்நடையைப் பதிவிடவில்லை.',

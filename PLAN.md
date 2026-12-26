@@ -222,7 +222,7 @@ Posts and contacts are separate balances. Unused balance does not expire. A top-
 - The super admin controls name, price, quantity, dates and on/off without a code change. A sold plan can be turned off but not deleted.
 - Plans and settings are the same for every district. Two app-wide settings are controlled by the super admin: `payments_on`, and `videos_on` (on by default). With videos off, sellers cannot add a video; videos already in posts stay.
 - Free posts and contacts come from the Free plan. The super admin changes its quantities, for example from 3 and 5 in the pilot to 1 and 1 after it. Users keep what they were already given.
-- While `payments_on` is false, posting, activating and unlocking are free and unlimited. The app then shows "5000" as posts left; it is only a number to show, and nobody is given these posts. Posts still go on hold after 30 days.
+- While `payments_on` is false, posting, activating and unlocking are free and unlimited. The app then shows "100" as posts left; it is only a number to show, and nobody is given these posts. Posts still go on hold after 30 days.
 - Store money as whole paise. Keep a ledger row for every balance change.
 
 ### Location
