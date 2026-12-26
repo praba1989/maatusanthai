@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { api } from '../auth';
 import { ContactButton } from '../ContactButton';
+import { CreditsButton } from '../CreditsButton';
 import { ConfirmButton, Empty, ErrorNotice, Loading, Table, TableBar } from '../components';
 import { DateFilter } from '../DateFilter';
 import { rangeQuery, useDateRange } from '../dateRange';
@@ -66,7 +67,7 @@ export function UsersPage() {
       {pages.isSuccess && rows.length === 0 && <Empty>{q ? t.admin.search.nothing : t.common.empty}</Empty>}
       {rows.length > 0 && (
         <Table
-          head={['#', t.admin.field.name, t.admin.field.phoneLast4, t.admin.field.accountType, t.admin.field.district, t.admin.field.posts, t.admin.field.created, '']}
+          head={['#', t.admin.field.name, t.admin.field.phoneLast4, t.admin.field.accountType, t.admin.field.district, t.admin.field.posts, t.admin.credits.column, t.admin.field.created, '']}
         >
           {rows.map((u) => (
             <tr key={u.id} className={u.deleted ? 'muted' : ''}>
@@ -79,10 +80,12 @@ export function UsersPage() {
               </td>
               <td>{u.district ?? '—'}</td>
               <td>{u.posts}</td>
+              <td>{u.contacts_left} / {u.posts_left}</td>
               <td>{date(u.created_at)}</td>
               <td className="row-actions">
                 {!u.deleted && <MessageButton userId={u.id} name={u.name} language={u.language} />}
                 {!u.deleted && <ContactButton userId={u.id} />}
+                {!u.deleted && <CreditsButton userId={u.id} name={u.name} />}
                 {!u.deleted && u.account_type === 'broker' && (
                   <ConfirmButton
                     label={u.broker_rejected ? t.admin.broker.restore : t.admin.broker.stop}

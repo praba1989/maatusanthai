@@ -140,4 +140,4 @@ class ResolveReportIn(msgspec.Struct, forbid_unknown_fields=True):
 
 
 class ReturnContactIn(msgspec.Struct, forbid_unknown_fields=True):
-    reason: Literal["wrong_number", "already_sold"]
+    reason: Literal["wrong_number", "already_sold", "admin"]

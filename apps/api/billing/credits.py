@@ -5,7 +5,7 @@ from dataclasses import dataclass
 from django.db import IntegrityError, transaction
 
 from accounts.models import User
-from billing.models import CreditBalance, CreditLedger
+from billing.models import CreditBalance, CreditLedger, LedgerReason
 from core.errors import ApiError
 
 
@@ -22,6 +22,16 @@ class Change:
 def balance_of(user: User, kind: str) -> int:
     row = CreditBalance.objects.filter(user=user, kind=kind).values_list("balance", flat=True).first()
     return row or 0
+
+
+def set_balance(user: User, kind: str, balance: int) -> tuple[int, int]:
+    """An admin sets the number a user has left. Returns the old and the new balance. Safe to send twice."""
+    with transaction.atomic():
+        CreditBalance.objects.get_or_create(user=user, kind=kind)
+        old = CreditBalance.objects.select_for_update().get(user=user, kind=kind).balance
+        if balance != old:
+            apply(user, Change(kind, balance - old, LedgerReason.ADJUSTMENT))
+    return old, balance
 
 
 def apply(user: User, change: Change) -> CreditLedger | None:

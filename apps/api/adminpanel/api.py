@@ -16,6 +16,7 @@ from adminpanel.schemas import (
     AdminPlace,
     AnimalOwner,
     AnimalTypeIn,
+    BalanceChange,
     BreedIn,
     BreedPatch,
     DashboardOut,
@@ -24,18 +25,23 @@ from adminpanel.schemas import (
     ListingRow,
     MasterItem,
     MetricsOut,
+    OpenedContact,
     PlaceHit,
     PlacePatch,
     QueueItem,
     ReasonIn,
     ReasonPatch,
     SellerHistory,
+    SetCreditIn,
     StaffMessageIn,
     UserContact,
+    UserCredits,
     UserPage,
+    UserPlan,
     UserRow,
 )
-from billing.models import AppSettings, Order, OrderStatus
+from billing import credits
+from billing.models import AppSettings, CreditBalance, CreditKind, CreditLedger, Order, OrderStatus
 from catalog.models import AnimalType, Breed, RejectionReason
 from core import audit
 from core.dates import in_days
@@ -410,6 +416,9 @@ def users(
         rows = rows.filter(id__lt=cursor)
     limit = max(1, min(limit, 100))
     page = list(rows[: limit + 1])
+    left = {
+        (b.user_id, b.kind): b.balance for b in CreditBalance.objects.filter(user__in=[u.pk for u in page])
+    }
     return UserPage(
         items=[
             UserRow(
@@ -420,6 +429,8 @@ def users(
                 account_type=u.account_type,
                 district=u.district.name_en if u.district else None,
                 posts=u.posts,
+                posts_left=left.get((u.pk, CreditKind.POST), 0),
+                contacts_left=left.get((u.pk, CreditKind.CONTACT), 0),
                 deleted=u.deleted_at is not None,
                 broker_rejected=u.broker_rejected_at is not None,
                 created_at=u.created_at.isoformat(),
@@ -450,6 +461,94 @@ def user_contact(request: Request, user_id: int) -> UserContact:
         taluk=user.taluk.name_en if user.taluk else None,
         district=user.district.name_en if user.district else None,
     )
+
+
+def _active_user(user_id: int) -> User:
+    user = User.objects.filter(pk=user_id, deleted_at__isnull=True).first()
+    if user is None:
+        raise ApiError(404, "not_found", "Not found")
+    return user
+
+
+def _user_credits(user: User) -> UserCredits:
+    unlocks = list(
+        ContactUnlock.objects.select_related("seller")
+        .filter(buyer=user, returned_at__isnull=True)
+        .order_by("-id")[:50]
+    )
+    keys = [f"contact_unlock:{u.pk}" for u in unlocks]
+    paid = set(
+        CreditLedger.objects.filter(idempotency_key__in=keys).values_list("idempotency_key", flat=True)
+    )
+    bought = Order.objects.select_related("product").filter(
+        user=user, status__in=[OrderStatus.PENDING, OrderStatus.PAID, OrderStatus.REFUNDED]
+    )
+    return UserCredits(
+        name=user.name,
+        payments_on=AppSettings.load().payments_on,
+        posts_left=credits.balance_of(user, CreditKind.POST),
+        contacts_left=credits.balance_of(user, CreditKind.CONTACT),
+        plans=[
+            UserPlan(
+                order_id=o.pk,
+                name_en=o.product.name_en,
+                name_ta=o.product.name_ta,
+                audience=o.product.audience,
+                quantity=o.quantity,
+                amount_paise=o.amount_paise,
+                status=o.status,
+                is_test=o.is_test,
+                created_at=o.created_at.isoformat(),
+            )
+            for o in bought.order_by("-id")[:20]
+        ],
+        changes=[
+            BalanceChange(
+                id=c.pk,
+                kind=c.kind,
+                delta=c.delta,
+                balance_after=c.balance_after,
+                reason=c.reason,
+                created_at=c.created_at.isoformat(),
+            )
+            for c in CreditLedger.objects.filter(user=user).order_by("-id")[:20]
+        ],
+        opened=[
+            OpenedContact(
+                unlock_id=u.pk,
+                seller_id=u.seller_id,
+                seller_name=u.seller.name,
+                paid=f"contact_unlock:{u.pk}" in paid,
+                created_at=u.created_at.isoformat(),
+            )
+            for u in unlocks
+        ],
+    )
+
+
+@router.get("/users/{user_id}/credits", **SUPER_ADMIN)
+def user_credits(request: Request, user_id: int) -> UserCredits:
+    current_staff(request, StaffRole.SUPER_ADMIN)
+    return _user_credits(_active_user(user_id))
+
+
+@router.post("/users/{user_id}/credits", **SUPER_ADMIN)
+def set_user_credit(request: Request, user_id: int, data: SetCreditIn) -> UserCredits:
+    """Sets how many posts or contacts a user has left."""
+    staff = current_staff(request, StaffRole.SUPER_ADMIN)
+    user = _active_user(user_id)
+    with transaction.atomic():
+        old, new = credits.set_balance(user, data.kind, data.balance)
+        if old != new:
+            audit.record(
+                staff,
+                "user.set_credit",
+                target_type="user",
+                target_id=user.pk,
+                data={"kind": data.kind, "from": old, "to": new},
+                ip=client_ip(request),
+            )
+    return _user_credits(user)
 
 
 @router.post("/users/{user_id}/message", status_code=204, **MODERATOR)

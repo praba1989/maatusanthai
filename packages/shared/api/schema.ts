@@ -576,6 +576,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/users/{user_id}/credits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["get_user_credits"];
+        put?: never;
+        /** Sets how many posts or contacts a user has left. */
+        post: operations["post_set_user_credit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/users/{user_id}/message": {
         parameters: {
             query?: never;
@@ -1514,6 +1531,15 @@ export interface components {
             target_id: string;
             target_type: string;
         };
+        /** BalanceChange */
+        BalanceChange: {
+            balance_after: number;
+            created_at: string;
+            delta: number;
+            id: number;
+            kind: string;
+            reason: string;
+        };
         /** BreedIn */
         BreedIn: {
             animal_type_id: number;
@@ -1872,6 +1898,14 @@ export interface components {
             next_cursor: number | null;
             unread: number;
         };
+        /** OpenedContact */
+        OpenedContact: {
+            created_at: string;
+            paid: boolean;
+            seller_id: number;
+            seller_name: string;
+            unlock_id: number;
+        };
         /** OrderIn */
         OrderIn: {
             product_id: number;
@@ -2170,7 +2204,7 @@ export interface components {
         /** ReturnContactIn */
         ReturnContactIn: {
             /** @enum {string} */
-            reason: "already_sold" | "wrong_number";
+            reason: "admin" | "already_sold" | "wrong_number";
         };
         /** SearchPage */
         SearchPage: {
@@ -2199,6 +2233,12 @@ export interface components {
             member_since: string;
             name: string | null;
             unlocked: boolean;
+        };
+        /** SetCreditIn */
+        SetCreditIn: {
+            balance: number;
+            /** @enum {string} */
+            kind: "contact" | "post";
         };
         /** StaffCreateIn */
         StaffCreateIn: {
@@ -2291,15 +2331,44 @@ export interface components {
             taluk: string | null;
             village: string | null;
         };
+        /**
+         * UserCredits
+         * @description What one user bought, has left and used. For super admins only.
+         */
+        UserCredits: {
+            changes: components["schemas"]["BalanceChange"][];
+            contacts_left: number;
+            name: string;
+            opened: components["schemas"]["OpenedContact"][];
+            payments_on: boolean;
+            plans: components["schemas"]["UserPlan"][];
+            posts_left: number;
+        };
         /** UserPage */
         UserPage: {
             items: components["schemas"]["UserRow"][];
             next_cursor: number | null;
         };
+        /**
+         * UserPlan
+         * @description One purchase.
+         */
+        UserPlan: {
+            amount_paise: number;
+            audience: string;
+            created_at: string;
+            is_test: boolean;
+            name_en: string;
+            name_ta: string;
+            order_id: number;
+            quantity: number;
+            status: string;
+        };
         /** UserRow */
         UserRow: {
             account_type: string;
             broker_rejected: boolean;
+            contacts_left: number;
             created_at: string;
             deleted: boolean;
             district: string | null;
@@ -2308,6 +2377,7 @@ export interface components {
             name: string;
             phone_last4: string;
             posts: number;
+            posts_left: number;
         };
         /** VerifyIn */
         VerifyIn: {
@@ -4224,6 +4294,103 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UserContact"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - A guard of the route denies the user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_user_credits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter user_id */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserCredits"];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - A guard of the route denies the user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    post_set_user_credit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Parameter user_id */
+                user_id: number;
+            };
+            cookie?: never;
+        };
+        /** @description Request body for data */
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCreditIn"];
+            };
+        };
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UserCredits"];
                 };
             };
             /** @description Unauthorized - The request has no valid credential */

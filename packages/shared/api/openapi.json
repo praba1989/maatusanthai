@@ -597,6 +597,38 @@
         "title": "AuditLogOut",
         "type": "object"
       },
+      "BalanceChange": {
+        "properties": {
+          "balance_after": {
+            "type": "integer"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "delta": {
+            "type": "integer"
+          },
+          "id": {
+            "type": "integer"
+          },
+          "kind": {
+            "type": "string"
+          },
+          "reason": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "delta",
+          "balance_after",
+          "reason",
+          "created_at"
+        ],
+        "title": "BalanceChange",
+        "type": "object"
+      },
       "BreedIn": {
         "properties": {
           "animal_type_id": {
@@ -2198,6 +2230,34 @@
         "title": "NotificationPage",
         "type": "object"
       },
+      "OpenedContact": {
+        "properties": {
+          "created_at": {
+            "type": "string"
+          },
+          "paid": {
+            "type": "boolean"
+          },
+          "seller_id": {
+            "type": "integer"
+          },
+          "seller_name": {
+            "type": "string"
+          },
+          "unlock_id": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "unlock_id",
+          "seller_id",
+          "seller_name",
+          "paid",
+          "created_at"
+        ],
+        "title": "OpenedContact",
+        "type": "object"
+      },
       "OrderIn": {
         "properties": {
           "product_id": {
@@ -3537,6 +3597,7 @@
         "properties": {
           "reason": {
             "enum": [
+              "admin",
               "already_sold",
               "wrong_number"
             ],
@@ -3664,6 +3725,28 @@
           "unlocked"
         ],
         "title": "SellerOut",
+        "type": "object"
+      },
+      "SetCreditIn": {
+        "properties": {
+          "balance": {
+            "maximum": 1000,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "kind": {
+            "enum": [
+              "contact",
+              "post"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "balance"
+        ],
+        "title": "SetCreditIn",
         "type": "object"
       },
       "StaffCreateIn": {
@@ -4020,6 +4103,52 @@
         "title": "UserContact",
         "type": "object"
       },
+      "UserCredits": {
+        "description": "What one user bought, has left and used. For super admins only.",
+        "properties": {
+          "changes": {
+            "items": {
+              "$ref": "#/components/schemas/BalanceChange"
+            },
+            "type": "array"
+          },
+          "contacts_left": {
+            "type": "integer"
+          },
+          "name": {
+            "type": "string"
+          },
+          "opened": {
+            "items": {
+              "$ref": "#/components/schemas/OpenedContact"
+            },
+            "type": "array"
+          },
+          "payments_on": {
+            "type": "boolean"
+          },
+          "plans": {
+            "items": {
+              "$ref": "#/components/schemas/UserPlan"
+            },
+            "type": "array"
+          },
+          "posts_left": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "name",
+          "payments_on",
+          "posts_left",
+          "contacts_left",
+          "plans",
+          "changes",
+          "opened"
+        ],
+        "title": "UserCredits",
+        "type": "object"
+      },
       "UserPage": {
         "properties": {
           "items": {
@@ -4046,6 +4175,51 @@
         "title": "UserPage",
         "type": "object"
       },
+      "UserPlan": {
+        "description": "One purchase.",
+        "properties": {
+          "amount_paise": {
+            "type": "integer"
+          },
+          "audience": {
+            "type": "string"
+          },
+          "created_at": {
+            "type": "string"
+          },
+          "is_test": {
+            "type": "boolean"
+          },
+          "name_en": {
+            "type": "string"
+          },
+          "name_ta": {
+            "type": "string"
+          },
+          "order_id": {
+            "type": "integer"
+          },
+          "quantity": {
+            "type": "integer"
+          },
+          "status": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "order_id",
+          "name_en",
+          "name_ta",
+          "audience",
+          "quantity",
+          "amount_paise",
+          "status",
+          "is_test",
+          "created_at"
+        ],
+        "title": "UserPlan",
+        "type": "object"
+      },
       "UserRow": {
         "properties": {
           "account_type": {
@@ -4053,6 +4227,9 @@
           },
           "broker_rejected": {
             "type": "boolean"
+          },
+          "contacts_left": {
+            "type": "integer"
           },
           "created_at": {
             "type": "string"
@@ -4084,6 +4261,9 @@
           },
           "posts": {
             "type": "integer"
+          },
+          "posts_left": {
+            "type": "integer"
           }
         },
         "required": [
@@ -4094,6 +4274,8 @@
           "account_type",
           "district",
           "posts",
+          "posts_left",
+          "contacts_left",
           "deleted",
           "broker_rejected",
           "created_at"
@@ -6901,6 +7083,128 @@
           }
         ],
         "summary": "Full contact details of one user. Every look is in the audit log, without the number.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/users/{user_id}/credits": {
+      "get": {
+        "operationId": "get_user_credits",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter user_id",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCredits"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - A guard of the route denies the user"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "tags": [
+          "admin"
+        ]
+      },
+      "post": {
+        "operationId": "post_set_user_credit",
+        "parameters": [
+          {
+            "deprecated": false,
+            "description": "Parameter user_id",
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCreditIn"
+              }
+            }
+          },
+          "description": "Request body for data",
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserCredits"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - A guard of the route denies the user"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Sets how many posts or contacts a user has left.",
         "tags": [
           "admin"
         ]

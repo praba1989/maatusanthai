@@ -394,7 +394,7 @@ describe('admin panel', () => {
   });
 
   it('filters brokers and asks before one is stopped', async () => {
-    const row = { id: 4, name: 'Velu', phone_last4: '1234', district: 'Erode', posts: 3, created_at: '2026-12-01T00:00:00Z', deleted: false, broker_rejected: false };
+    const row = { id: 4, name: 'Velu', phone_last4: '1234', district: 'Erode', posts: 3, posts_left: 3, contacts_left: 5, created_at: '2026-12-01T00:00:00Z', deleted: false, broker_rejected: false };
     handlers['GET /admin/users'] = () => [200, { next_cursor: null, items: [{ ...row, account_type: 'broker' }, { ...row, id: 5, name: 'Mani', account_type: 'farmer' }] }];
     handlers['POST /admin/users/4/broker-reject'] = () => [204, null];
     const user = await logIn();
@@ -407,8 +407,48 @@ describe('admin panel', () => {
     await waitFor(() => expect(calls).toContain('POST /admin/users/4/broker-reject'));
   });
 
+  it('shows plan and credits to a super admin, and asks before changing them', async () => {
+    const row = { id: 4, name: 'Velu', phone_last4: '1234', account_type: 'farmer', district: 'Erode', posts: 3, posts_left: 3, contacts_left: 5, created_at: '2026-12-01T00:00:00Z', deleted: false, broker_rejected: false };
+    const sent: unknown[] = [];
+    let left = 5;
+    const answer = () => ({
+      name: 'Velu', payments_on: true, posts_left: 3, contacts_left: left,
+      plans: [{ order_id: 1, name_en: 'Silver', name_ta: 'சில்வர்', audience: 'buyer', quantity: 12, amount_paise: 19900, status: 'paid', is_test: false, created_at: '2026-12-20T10:00:00Z' }],
+      changes: [{ id: 1, kind: 'contact', delta: 5, balance_after: 5, reason: 'free_grant', created_at: '2026-12-20T10:00:00Z' }],
+      opened: [{ unlock_id: 9, seller_id: 6, seller_name: 'Mani', paid: false, created_at: '2026-12-20T10:00:00Z' }],
+    });
+    handlers['POST /admin/auth/login'] = () => [200, { staff: { ...moderator, role: 'super_admin' }, tokens }];
+    handlers['GET /admin/users'] = () => [200, { next_cursor: null, items: [row] }];
+    handlers['GET /admin/users/4/credits'] = () => [200, answer()];
+    handlers['POST /admin/users/4/credits'] = (body) => {
+      sent.push(body);
+      left = 0;
+      return [200, answer()];
+    };
+    handlers['POST /admin/unlocks/9/return'] = (body) => {
+      sent.push(body);
+      return [204, null];
+    };
+    const user = await logIn();
+    await user.click(screen.getByText('Users', { selector: 'a' }));
+    expect(await screen.findByText('5 / 3')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Plan and credits' }));
+    expect(await screen.findByText('Silver')).toBeInTheDocument();
+    expect(screen.getByText('Opened while free')).toBeInTheDocument();
+    const box = screen.getByLabelText('How many contacts are left');
+    await user.clear(box);
+    await user.type(box, '0');
+    await user.click(screen.getByRole('button', { name: 'Change contacts from 5 to 0' }));
+    expect(sent).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(sent).toEqual([{ kind: 'contact', balance: 0 }]));
+    await user.click(await screen.findByRole('button', { name: 'Close this seller' }));
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(sent).toContainEqual({ reason: 'admin' }));
+  });
+
   it('shows the full number to a super admin only, and asks the API only on a click', async () => {
-    const row = { id: 4, name: 'Velu', phone_last4: '1234', account_type: 'farmer', district: 'Erode', posts: 3, created_at: '2026-12-01T00:00:00Z', deleted: false, broker_rejected: false };
+    const row = { id: 4, name: 'Velu', phone_last4: '1234', account_type: 'farmer', district: 'Erode', posts: 3, posts_left: 3, contacts_left: 5, created_at: '2026-12-01T00:00:00Z', deleted: false, broker_rejected: false };
     handlers['GET /admin/users'] = () => [200, { next_cursor: null, items: [row] }];
     handlers['GET /admin/users/4/contact'] = () => [200, { name: 'Velu', phone: '+919812301234', alternate_phone: '', village: 'Perundurai', taluk: null, district: 'Erode' }];
     const user = await logIn();

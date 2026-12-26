@@ -141,6 +141,8 @@ class UserRow(msgspec.Struct):
     account_type: str
     district: str | None
     posts: int
+    posts_left: int
+    contacts_left: int
     deleted: bool
     broker_rejected: bool
     created_at: str
@@ -161,6 +163,54 @@ class UserContact(msgspec.Struct):
     village: str | None
     taluk: str | None
     district: str | None
+
+
+class UserPlan(msgspec.Struct):
+    """One purchase."""
+
+    order_id: int
+    name_en: str
+    name_ta: str
+    audience: str
+    quantity: int
+    amount_paise: int
+    status: str
+    is_test: bool
+    created_at: str
+
+
+class BalanceChange(msgspec.Struct):
+    id: int
+    kind: str
+    delta: int
+    balance_after: int
+    reason: str
+    created_at: str
+
+
+class OpenedContact(msgspec.Struct):
+    unlock_id: int
+    seller_id: int
+    seller_name: str
+    paid: bool  # false: opened while contacts were free
+    created_at: str
+
+
+class UserCredits(msgspec.Struct):
+    """What one user bought, has left and used. For super admins only."""
+
+    name: str
+    payments_on: bool
+    posts_left: int
+    contacts_left: int
+    plans: list[UserPlan]
+    changes: list[BalanceChange]
+    opened: list[OpenedContact]
+
+
+class SetCreditIn(msgspec.Struct, forbid_unknown_fields=True):
+    kind: Literal["post", "contact"]
+    balance: Annotated[int, msgspec.Meta(ge=0, le=1000)]  # the new number, not the difference
 
 
 class UserPage(msgspec.Struct):
