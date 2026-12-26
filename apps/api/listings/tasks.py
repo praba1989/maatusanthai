@@ -119,6 +119,8 @@ def _process_video(media: ListingMedia) -> None:
                 "-1",
                 "-vf",
                 "scale=-2:'min(720,ih)'",
+                "-pix_fmt",
+                "yuv420p",  # HDR videos of newer phones would not play on many low-cost phones
                 "-c:v",
                 "libx264",
                 "-preset",
