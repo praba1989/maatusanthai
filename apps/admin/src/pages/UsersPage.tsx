@@ -1,6 +1,6 @@
 import type { Messages } from '@maatusanthai/shared';
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useState } from 'react';
 
 import { api } from '../auth';
 import { ContactButton } from '../ContactButton';
@@ -11,6 +11,7 @@ import { useI18n } from '../i18n';
 import { MessageButton } from '../MessageButton';
 import { PAGE_SIZE, useCursorPages } from '../paging';
 import { unwrap } from '../query';
+import { SearchBox, useSearch } from '../search';
 
 export function accountTypeText(code: string, t: Messages): string {
   return (t.admin.field.accountTypes as Record<string, string>)[code] ?? code;
@@ -24,8 +25,8 @@ export function UsersPage() {
   const [type, setType] = useState<AccountType | ''>('');
   const { t, language } = useI18n();
   const dates = useDateRange();
-  const [draft, setDraft] = useState('');
-  const [q, setQ] = useState('');
+  const search = useSearch();
+  const q = search.term;
   const pages = useInfiniteQuery({
     queryKey: ['users', q, type, dates.range.start, dates.range.end],
     initialPageParam: 0,
@@ -43,17 +44,11 @@ export function UsersPage() {
   const { rows, pager } = useCursorPages(pages, `${type}|${q}|${dates.range.start}|${dates.range.end}`);
   const date = (iso: string) => new Date(iso).toLocaleDateString(language === 'ta' ? 'ta-IN' : 'en-IN', { timeZone: 'Asia/Kolkata' });
 
-  function search(event: FormEvent) {
-    event.preventDefault();
-    setQ(draft.trim());
-  }
-
   return (
     <div className="panel">
       <TableBar pager={pager}>
-      <form className="filter" onSubmit={search}>
-        <input type="search" placeholder={t.admin.field.name} aria-label={t.admin.common.search} value={draft} onChange={(e) => setDraft(e.target.value)} />
-        <button type="submit">{t.admin.common.search}</button>
+      <div className="filter">
+        <SearchBox search={search} hint={t.admin.search.users} />
         <select aria-label={t.admin.field.accountType} value={type} onChange={(e) => setType(TYPES.find((x) => x === e.target.value) ?? '')}>
           <option value="">{t.admin.broker.all}</option>
           {TYPES.map((x) => (
@@ -62,13 +57,13 @@ export function UsersPage() {
             </option>
           ))}
         </select>
-      </form>
+      </div>
       <DateFilter value={dates} />
       </TableBar>
       {decide.isError && <ErrorNotice />}
       {pages.isPending && <Loading />}
       {pages.isError && <ErrorNotice onRetry={() => void pages.refetch()} />}
-      {pages.isSuccess && rows.length === 0 && <Empty>{t.common.empty}</Empty>}
+      {pages.isSuccess && rows.length === 0 && <Empty>{q ? t.admin.search.nothing : t.common.empty}</Empty>}
       {rows.length > 0 && (
         <Table
           head={['#', t.admin.field.name, t.admin.field.phoneLast4, t.admin.field.accountType, t.admin.field.district, t.admin.field.posts, t.admin.field.created, '']}

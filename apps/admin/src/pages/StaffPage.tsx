@@ -2,16 +2,19 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import { api } from '../auth';
-import { ActiveChip, ConfirmButton, ErrorNotice, Loading, Table, TableBar } from '../components';
+import { ActiveChip, ConfirmButton, Empty, ErrorNotice, Loading, Table, TableBar } from '../components';
 import { useI18n } from '../i18n';
 import { useListPages } from '../paging';
 import { unwrap } from '../query';
+import { matches, SearchBox, useSearch } from '../search';
 
 export function StaffPage() {
   const { t } = useI18n();
   const client = useQueryClient();
   const list = useQuery({ queryKey: ['staff'], queryFn: () => unwrap(api.GET('/admin/staff')) });
-  const { rows, pager } = useListPages(list.data);
+  const search = useSearch();
+  const found = list.data?.filter((s) => matches(search.value, s.name, s.email));
+  const { rows, pager } = useListPages(found, search.value);
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
@@ -41,11 +44,14 @@ export function StaffPage() {
   return (
     <>
     <div className="panel">
-      <TableBar pager={pager} />
+      <TableBar pager={pager}>
+        <SearchBox search={search} hint={t.admin.search.staff} />
+      </TableBar>
       {toggle.isError && <ErrorNotice />}
       {list.isPending && <Loading />}
       {list.isError && <ErrorNotice onRetry={() => void list.refetch()} />}
-      {list.data && (
+      {found?.length === 0 && <Empty>{t.admin.search.nothing}</Empty>}
+      {found && found.length > 0 && (
         <Table head={[t.admin.field.name, t.admin.field.email, t.admin.field.role, t.admin.field.active, '']}>
           {rows.map((s) => (
             <tr key={s.id} className={s.active ? '' : 'muted'}>

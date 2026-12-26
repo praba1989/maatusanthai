@@ -7,18 +7,20 @@ import { rangeQuery, useDateRange } from '../dateRange';
 import { useI18n } from '../i18n';
 import { useCursorPages } from '../paging';
 import { unwrap } from '../query';
+import { SearchBox, useSearch } from '../search';
 
 export function ReportsPage() {
   const { t, language } = useI18n();
   const client = useQueryClient();
   const dates = useDateRange();
+  const search = useSearch();
   const reports = useInfiniteQuery({
-    queryKey: ['reports', dates.range.start, dates.range.end],
+    queryKey: ['reports', search.term, dates.range.start, dates.range.end],
     initialPageParam: 0,
-    queryFn: ({ pageParam }) => unwrap(api.GET('/admin/reports', { params: { query: { ...rangeQuery(dates.range), ...(pageParam ? { cursor: pageParam } : {}) } } })),
+    queryFn: ({ pageParam }) => unwrap(api.GET('/admin/reports', { params: { query: { ...rangeQuery(dates.range), ...(search.term ? { q: search.term } : {}), ...(pageParam ? { cursor: pageParam } : {}) } } })),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
   });
-  const { rows, pager } = useCursorPages(reports, `${dates.range.start}|${dates.range.end}`);
+  const { rows, pager } = useCursorPages(reports, `${dates.range.start}|${dates.range.end}|${search.term}`);
   const refresh = () => {
     void client.invalidateQueries({ queryKey: ['reports'] });
     void client.invalidateQueries({ queryKey: ['dashboard'] });
@@ -39,11 +41,12 @@ export function ReportsPage() {
   return (
     <div className="panel">
       <TableBar pager={pager}>
+        <SearchBox search={search} hint={t.admin.search.reports} />
         <DateFilter value={dates} />
       </TableBar>
       {reports.isPending && <Loading />}
       {reports.isError && <ErrorNotice onRetry={() => void reports.refetch()} />}
-      {reports.isSuccess && rows.length === 0 && <Empty>{t.admin.reports.empty}</Empty>}
+      {reports.isSuccess && rows.length === 0 && <Empty>{search.term ? t.admin.search.nothing : t.admin.reports.empty}</Empty>}
       {(resolve.isError || giveBack.isError) && <ErrorNotice />}
       {rows.length > 0 && (
       <Table head={[t.admin.field.time, '#', t.admin.field.status, t.admin.reports.reason, '']}>

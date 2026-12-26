@@ -87,17 +87,21 @@ function PlanRow({ row }: { row: AdminProduct }) {
   );
 }
 
-function AddPlan() {
+type Audience = 'seller' | 'buyer';
+const AUDIENCES: Audience[] = ['seller', 'buyer'];
+
+/** Adds a plan to the open tab. */
+function AddPlan({ audience }: { audience: Audience }) {
   const { t } = useI18n();
   const client = useQueryClient();
-  const [form, setForm] = useState({ code: '', audience: 'seller' as 'seller' | 'buyer', name_en: '', name_ta: '', price: '', quantity: '' });
+  const [form, setForm] = useState({ code: '', name_en: '', name_ta: '', price: '', quantity: '' });
   const add = useMutation({
     mutationFn: () =>
       unwrap(
         api.POST('/admin/products', {
           body: {
             code: form.code,
-            audience: form.audience,
+            audience,
             name_en: form.name_en,
             name_ta: form.name_ta,
             price_paise: Math.round(Number(form.price) * 100),
@@ -119,10 +123,6 @@ function AddPlan() {
   return (
     <form className="card inline-form" onSubmit={submit}>
       <h3>{t.admin.plans.addPlan}</h3>
-      <select aria-label={t.admin.field.role} value={form.audience} onChange={(e) => setForm({ ...form, audience: e.target.value === 'buyer' ? 'buyer' : 'seller' })}>
-        <option value="seller">{t.admin.plans.seller}</option>
-        <option value="buyer">{t.admin.plans.buyer}</option>
-      </select>
       <input aria-label={t.admin.plans.playId} placeholder={t.admin.plans.playId} required pattern="[a-z0-9_]{2,40}" value={form.code} onChange={set('code')} />
       <input aria-label={t.admin.field.nameTa} placeholder={t.admin.field.nameTa} required value={form.name_ta} onChange={set('name_ta')} />
       <input aria-label={t.admin.field.nameEn} placeholder={t.admin.field.nameEn} required value={form.name_en} onChange={set('name_en')} />
@@ -138,6 +138,7 @@ function AddPlan() {
 
 export function PlansPage() {
   const { t, language } = useI18n();
+  const [audience, setAudience] = useState<Audience>('seller');
   const products = useQuery({ queryKey: ['admin-products'], queryFn: () => unwrap(api.GET('/admin/products')) });
   const dates = useDateRange();
   const recent = useQuery({
@@ -151,21 +152,25 @@ export function PlansPage() {
   const date = (iso: string) => new Date(iso).toLocaleString(language === 'ta' ? 'ta-IN' : 'en-IN', { timeZone: 'Asia/Kolkata' });
   return (
     <div>
-      {(['seller', 'buyer'] as const).map((audience) => (
-        <section key={audience} className="panel">
-          <TableBar>
-            <h2>{audience === 'seller' ? t.admin.plans.seller : t.admin.plans.buyer}</h2>
-          </TableBar>
-          <Table head={head}>
-            {products.data
-              .filter((row) => row.product.audience === audience)
-              .map((row) => (
-                <PlanRow key={row.product.id} row={row} />
-              ))}
-          </Table>
-        </section>
-      ))}
-      <AddPlan />
+      <section className="panel">
+        <TableBar>
+          <div role="tablist" className="tabs">
+            {AUDIENCES.map((a) => (
+              <button key={a} type="button" role="tab" aria-selected={a === audience} onClick={() => setAudience(a)}>
+                {t.admin.plans[a]}
+              </button>
+            ))}
+          </div>
+        </TableBar>
+        <Table head={head}>
+          {products.data
+            .filter((row) => row.product.audience === audience)
+            .map((row) => (
+              <PlanRow key={row.product.id} row={row} />
+            ))}
+        </Table>
+      </section>
+      <AddPlan key={audience} audience={audience} />
       <section className="panel">
       <TableBar pager={orders.pager}>
         <h2>{t.admin.plans.orders}</h2>

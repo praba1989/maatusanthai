@@ -10,6 +10,7 @@ import { useI18n } from '../i18n';
 import { MessageButton } from '../MessageButton';
 import { PAGE_SIZE, useCursorPages } from '../paging';
 import { unwrap } from '../query';
+import { SearchBox, useSearch } from '../search';
 import { ListingDetail } from './QueuePage';
 
 const STATUSES = ['', 'pending', 'awaiting_plan', 'live', 'on_hold', 'sold', 'removed', 'closed', 'rejected', 'unfinished', 'private'] as const;
@@ -26,6 +27,7 @@ export function ListingsPage() {
   const { t, language } = useI18n();
   const client = useQueryClient();
   const dates = useDateRange();
+  const search = useSearch();
   const date = (iso: string) => new Date(iso).toLocaleDateString(language === 'ta' ? 'ta-IN' : 'en-IN', { timeZone: 'Asia/Kolkata' });
   const [status, setStatus] = useState<string>('');
   const [open, setOpen] = useState<number | null>(null);
@@ -33,12 +35,12 @@ export function ListingsPage() {
   const [note, setNote] = useState('');
 
   const pages = useInfiniteQuery({
-    queryKey: ['listings', status, dates.range.start, dates.range.end],
+    queryKey: ['listings', search.term, status, dates.range.start, dates.range.end],
     initialPageParam: 0,
     queryFn: ({ pageParam }) =>
       unwrap(
         api.GET('/admin/listings', {
-          params: { query: { limit: PAGE_SIZE, ...rangeQuery(dates.range), ...(status ? { status } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
+          params: { query: { limit: PAGE_SIZE, ...rangeQuery(dates.range), ...(search.term ? { q: search.term } : {}), ...(status ? { status } : {}), ...(pageParam ? { cursor: pageParam } : {}) } },
         }),
       ),
     getNextPageParam: (last) => last.next_cursor ?? undefined,
@@ -58,10 +60,11 @@ export function ListingsPage() {
     },
   });
 
-  const { rows, pager } = useCursorPages(pages, `${status}|${dates.range.start}|${dates.range.end}`);
+  const { rows, pager } = useCursorPages(pages, `${status}|${dates.range.start}|${dates.range.end}|${search.term}`);
   return (
     <div className="panel">
       <TableBar pager={pager}>
+        <SearchBox search={search} hint={t.admin.search.posts} />
       <label className="filter">
         {t.admin.field.status}
         <select value={status} onChange={(e) => setStatus(e.target.value)}>
@@ -76,7 +79,7 @@ export function ListingsPage() {
       </TableBar>
       {pages.isPending && <Loading />}
       {pages.isError && <ErrorNotice onRetry={() => void pages.refetch()} />}
-      {pages.isSuccess && rows.length === 0 && <Empty>{t.common.empty}</Empty>}
+      {pages.isSuccess && rows.length === 0 && <Empty>{search.term ? t.admin.search.nothing : t.common.empty}</Empty>}
       {rows.length > 0 && (
         <Table head={['#', t.admin.field.animal, t.admin.field.district, t.admin.field.price, t.admin.queue.seller, t.admin.field.date, t.admin.field.status, '']}>
           {rows.map((r) => (

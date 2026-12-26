@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Literal
 
 from django.db import IntegrityError, transaction
-from django.db.models import Count, Min, Q, Sum
+from django.db.models import Case, Count, Min, Q, Sum, Value, When
 from django.utils import timezone
 from django_bolt import Request, Router
 
@@ -24,6 +24,7 @@ from adminpanel.schemas import (
     ListingRow,
     MasterItem,
     MetricsOut,
+    PlaceHit,
     PlacePatch,
     QueueItem,
     ReasonIn,
@@ -40,13 +41,15 @@ from core import audit
 from core.dates import in_days
 from core.errors import ApiError, JsonValue
 from core.requests import client_ip
+from core.search import as_number
 from core.security import last_four
 from listings import media_service
 from listings.models import EditStatus, Listing, ListingEdit, ListingMedia, ListingStatusHistory, MediaStatus
 from listings.rules import check_description
 from listings.state_machine import FINAL
-from locations.models import District, State, Taluk, Village
+from locations.models import District, Place, State, Taluk, Village
 from locations.names import place_line
+from locations.search_key import search_key
 from marketplace.models import ContactUnlock, Enquiry, Report
 from notifications import service as notifications
 
@@ -315,6 +318,7 @@ def listings(
     status: str | None = None,
     district_id: int | None = None,
     seller_id: int | None = None,
+    q: str | None = None,
     start: str | None = None,
     end: str | None = None,
     cursor: int | None = None,
@@ -324,6 +328,7 @@ def listings(
     """Without a status: every post except unfinished drafts and brokers' private records.
 
     A draft is one of three things, so it has three filters: unfinished, rejected or private.
+    `q` is a post number, or part of the seller's name, animal, breed or district.
     """
     rows = Listing.objects.select_related("animal_type", "district", "seller", "rejection_reason").order_by(
         "-id"
@@ -340,6 +345,13 @@ def listings(
     else:
         rows = rows.exclude(unfinished).exclude(is_private=True)
     rows = rows.filter(in_days("created_at", start, end))
+    if q and q.strip():
+        term = q.strip()
+        number = as_number(term)
+        match = Q(seller__name__icontains=term)
+        for field in ("animal_type", "breed", "district"):
+            match |= Q(**{f"{field}__name_en__icontains": term}) | Q(**{f"{field}__name_ta__icontains": term})
+        rows = rows.filter(match if number is None else Q(pk=number))
     if district_id:
         rows = rows.filter(district_id=district_id)
     if seller_id:
@@ -675,6 +687,12 @@ _PLACES: dict[str, type[State] | type[District] | type[Taluk] | type[Village]] =
     "taluk": Taluk,
     "village": Village,
 }
+_ABOVE: dict[Literal["state", "district", "taluk", "village"], str] = {
+    "state": "",
+    "district": "state",
+    "taluk": "district__state",
+    "village": "taluk__district__state",
+}
 _PARENT = {"district": "state_id", "taluk": "district_id", "village": "taluk_id"}
 
 
@@ -690,17 +708,60 @@ def admin_locations(
         if parent_id is None:
             raise ApiError(400, "parent_required", "parent_id is required for this level")
         rows = rows.filter(**{_PARENT[level]: parent_id})
-    return [
-        AdminPlace(
-            id=p.pk,
-            lgd_code=p.lgd_code,
-            name_en=p.name_en,
-            name_ta=p.name_ta,
-            active=p.active,
-            is_sample=p.is_sample,
-        )
-        for p in rows[:2000]
-    ]
+    return [_place_out(p) for p in rows[:2000]]
+
+
+def _place_out(p: Place) -> AdminPlace:
+    return AdminPlace(
+        id=p.pk,
+        lgd_code=p.lgd_code,
+        name_en=p.name_en,
+        name_ta=p.name_ta,
+        active=p.active,
+        is_sample=p.is_sample,
+    )
+
+
+def _parents(p: Place) -> list[Place]:
+    """The places above this one, the state first."""
+    above: Place | None = None
+    if isinstance(p, Village):
+        above = p.taluk
+    elif isinstance(p, Taluk):
+        above = p.district
+    elif isinstance(p, District):
+        above = p.state
+    return [] if above is None else [*_parents(above), above]
+
+
+@router.get("/locations/search", **MODERATOR)
+def search_locations(request: Request, q: str) -> list[PlaceHit]:
+    """Places of every level by name or government code, also when spelled a little differently.
+
+    Districts and taluks come before villages. Includes places that are turned off.
+    """
+    current_staff(request)
+    term = q.strip()
+    if len(term) < 2:
+        raise ApiError(400, "query_too_short", "Type at least 2 letters")
+    key = search_key(term)
+    starts = Q(name_en__istartswith=term) | Q(name_ta__startswith=term) | Q(lgd_code=term)
+    match = starts | Q(name_en__icontains=term) | Q(name_ta__contains=term)
+    if len(key) >= 3:
+        match |= Q(search_key__startswith=key)
+    hits: list[PlaceHit] = []
+    for level, above in _ABOVE.items():
+        rows = _PLACES[level].objects.filter(match)
+        if above:
+            rows = rows.select_related(above)
+        best = rows.annotate(best=Case(When(starts, then=Value(0)), default=Value(1)))
+        for place in best.order_by("best", "name_en", "pk")[:100]:
+            hits.append(
+                PlaceHit(
+                    level=level, place=_place_out(place), parents=[_place_out(x) for x in _parents(place)]
+                )
+            )
+    return hits
 
 
 @router.patch("/locations/{level}/{place_id}", **SUPER_ADMIN)
@@ -721,11 +782,4 @@ def update_location(
         data=changed,
         ip=client_ip(request),
     )
-    return AdminPlace(
-        id=place.pk,
-        lgd_code=place.lgd_code,
-        name_en=place.name_en,
-        name_ta=place.name_ta,
-        active=place.active,
-        is_sample=place.is_sample,
-    )
+    return _place_out(place)

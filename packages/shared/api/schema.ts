@@ -197,6 +197,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/locations/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Places of every level by name or government code, also when spelled a little differently.
+         * @description Districts and taluks come before villages. Includes places that are turned off.
+         */
+        get: operations["get_search_locations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/locations/{level}/{place_id}": {
         parameters: {
             query?: never;
@@ -1939,6 +1959,13 @@ export interface components {
             phone: string;
             pin: string;
         };
+        /** PlaceHit */
+        PlaceHit: {
+            /** @enum {string} */
+            level: "district" | "state" | "taluk" | "village";
+            parents: components["schemas"]["AdminPlace"][];
+            place: components["schemas"]["AdminPlace"];
+        };
         /** PlaceOut */
         PlaceOut: {
             id: number;
@@ -2333,6 +2360,8 @@ export interface operations {
     get_list_audit_logs: {
         parameters: {
             query?: {
+                /** @description Parameter q */
+                q?: string;
                 /** @description Parameter start */
                 start?: string;
                 /** @description Parameter end */
@@ -2559,6 +2588,8 @@ export interface operations {
                 district_id?: number;
                 /** @description Parameter seller_id */
                 seller_id?: number;
+                /** @description Parameter q */
+                q?: string;
                 /** @description Parameter start */
                 start?: string;
                 /** @description Parameter end */
@@ -2823,6 +2854,52 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminPlace"][];
+                };
+            };
+            /** @description Unauthorized - The request has no valid credential */
+            401: {
+                headers: {
+                    /** @description The authentication challenge of the route */
+                    "WWW-Authenticate"?: string;
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Forbidden - A guard of the route denies the user */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error - Request data failed validation */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_search_locations: {
+        parameters: {
+            query: {
+                /** @description Parameter q */
+                q: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlaceHit"][];
                 };
             };
             /** @description Unauthorized - The request has no valid credential */
@@ -3602,6 +3679,8 @@ export interface operations {
             query?: {
                 /** @description Parameter status */
                 status?: string;
+                /** @description Parameter q */
+                q?: string;
                 /** @description Parameter start */
                 start?: string;
                 /** @description Parameter end */

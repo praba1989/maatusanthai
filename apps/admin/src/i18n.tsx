@@ -9,9 +9,34 @@ interface I18n {
 
 const I18nContext = createContext<I18n | null>(null);
 
-export function I18nProvider({ children, initial = 'ta' }: { children: ReactNode; initial?: Language }) {
-  const [language, setLanguage] = useState<Language>(initial);
-  const value = useMemo(() => ({ language, t: messages[language], setLanguage }), [language]);
+const SAVED = 'ms_admin_language';
+
+/** English, until this person chooses Tamil. The choice is kept in this browser. */
+function savedLanguage(): Language {
+  try {
+    return localStorage.getItem(SAVED) === 'ta' ? 'ta' : 'en';
+  } catch {
+    return 'en'; // the browser blocks storage
+  }
+}
+
+export function I18nProvider({ children, initial }: { children: ReactNode; initial?: Language }) {
+  const [language, setLanguage] = useState<Language>(() => initial ?? savedLanguage());
+  const value = useMemo(
+    () => ({
+      language,
+      t: messages[language],
+      setLanguage: (next: Language) => {
+        setLanguage(next);
+        try {
+          localStorage.setItem(SAVED, next);
+        } catch {
+          /* the choice then lasts until the page is closed */
+        }
+      },
+    }),
+    [language],
+  );
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 

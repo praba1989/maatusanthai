@@ -13,6 +13,7 @@ from core.dates import in_days
 from core.errors import ApiError
 from core.ratelimits import burst, rps
 from core.requests import client_ip
+from core.search import as_number
 from marketplace import search, service
 from marketplace.models import ContactUnlock, Enquiry, Favourite, Report, ReportStatus, VisitStatus
 from marketplace.schemas import (
@@ -192,12 +193,18 @@ def my_enquiries(
 def list_reports(
     request: Request,
     status: str = "open",
+    q: str | None = None,
     start: str | None = None,
     end: str | None = None,
     cursor: int | None = None,
 ) -> ReportPage:
     current_staff(request)
     rows = Report.objects.select_related("listing").filter(status=status).order_by("-id")
+    if q and q.strip():  # a post number, or part of the reason or note
+        term = q.strip()
+        number = as_number(term)
+        words = Q(note__icontains=term) | Q(reason__icontains=term.replace(" ", "_"))
+        rows = rows.filter(words if number is None else Q(listing_id=number))
     rows = rows.filter(in_days("created_at", start, end))
     if cursor:
         rows = rows.filter(id__lt=cursor)

@@ -2,6 +2,7 @@
 
 from django.contrib.auth.hashers import check_password, make_password
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 from django.utils import timezone
 from django_bolt import Request, Router
 from django_bolt.auth import AllowAny
@@ -26,6 +27,7 @@ from core.dates import in_days
 from core.errors import ApiError, JsonValue
 from core.ratelimits import burst, rps
 from core.requests import client_ip
+from core.search import as_number
 
 router = Router(prefix="/admin", tags=["admin"])
 
@@ -150,6 +152,7 @@ def update_staff(request: Request, staff_id: int, data: StaffPatchIn) -> StaffOu
 @router.get("/audit-logs", **SUPER_ADMIN)
 def list_audit_logs(
     request: Request,
+    q: str | None = None,
     start: str | None = None,
     end: str | None = None,
     cursor: int | None = None,
@@ -158,6 +161,11 @@ def list_audit_logs(
     current_staff(request, StaffRole.SUPER_ADMIN)
     limit = max(1, min(limit, 100))
     rows = AuditLog.objects.filter(in_days("created_at", start, end)).order_by("-id")
+    if q and q.strip():  # the staff name, the action, or what it was done to
+        term = q.strip()
+        number = as_number(term)
+        words = Q(action__icontains=term) | Q(target_type__icontains=term) | Q(staff__name__icontains=term)
+        rows = rows.filter(words if number is None else Q(target_id=str(number)))
     if cursor is not None:
         rows = rows.filter(id__lt=cursor)
     items = list(rows[: limit + 1])

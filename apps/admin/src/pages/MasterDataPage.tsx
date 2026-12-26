@@ -1,14 +1,14 @@
-import type { ApiComponents } from '@maatusanthai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
 
 import { api, useAuth } from '../auth';
-import { ActiveChip, ConfirmButton, ErrorNotice, Loading, Table, TableBar } from '../components';
+import { ActiveChip, ConfirmButton, Empty, ErrorNotice, Loading, Table, TableBar } from '../components';
+import { EditNames } from '../EditNames';
 import { useI18n } from '../i18n';
 import { useListPages } from '../paging';
 import { unwrap } from '../query';
+import { matches, SearchBox, useSearch } from '../search';
 
-type Item = ApiComponents['schemas']['MasterItem'];
 type Kind = 'animal-types' | 'breeds' | 'rejection-reasons';
 
 export function MasterDataPage() {
@@ -22,18 +22,17 @@ export function MasterDataPage() {
   const breeds = useQuery({ queryKey: ['master', 'breeds'], queryFn: () => unwrap(api.GET('/admin/master-data/breeds', { params: { query: {} } })) });
   const reasons = useQuery({ queryKey: ['master', 'rejection-reasons'], queryFn: () => unwrap(api.GET('/admin/master-data/rejection-reasons')) });
   const current = { 'animal-types': types, breeds, 'rejection-reasons': reasons }[kind];
-  const { rows, pager } = useListPages(current.data, kind);
+  const search = useSearch();
+  const animal = (id: number | null | undefined) => types.data?.find((x) => x.id === id);
+  const found = current.data?.filter((item) => matches(search.value, item.code, item.name_en, item.name_ta, animal(item.parent_id)?.name_en, animal(item.parent_id)?.name_ta));
+  const { rows, pager } = useListPages(found, `${kind}|${search.value}`);
 
-  const toggle = useMutation({
-    mutationFn: async (item: Item) => {
-      const active = !item.active;
-      if (kind === 'animal-types') {
-        return unwrap(api.PATCH('/admin/master-data/animal-types/{type_id}', { params: { path: { type_id: item.id } }, body: { active, name_en: null, name_ta: null, sort_order: null } }));
-      }
-      if (kind === 'breeds') {
-        return unwrap(api.PATCH('/admin/master-data/breeds/{breed_id}', { params: { path: { breed_id: item.id } }, body: { active, name_en: null, name_ta: null, sort_order: null } }));
-      }
-      return unwrap(api.PATCH('/admin/master-data/rejection-reasons/{reason_id}', { params: { path: { reason_id: item.id } }, body: { active, text_en: null, text_ta: null, sort_order: null } }));
+  const change = useMutation({
+    mutationFn: async ({ id, active = null, en = null, ta = null }: { id: number; active?: boolean | null; en?: string | null; ta?: string | null }) => {
+      const body = { active, name_en: en, name_ta: ta, sort_order: null };
+      if (kind === 'animal-types') return unwrap(api.PATCH('/admin/master-data/animal-types/{type_id}', { params: { path: { type_id: id } }, body }));
+      if (kind === 'breeds') return unwrap(api.PATCH('/admin/master-data/breeds/{breed_id}', { params: { path: { breed_id: id } }, body }));
+      return unwrap(api.PATCH('/admin/master-data/rejection-reasons/{reason_id}', { params: { path: { reason_id: id } }, body: { active, text_en: en, text_ta: ta, sort_order: null } }));
     },
     onSettled: () => void client.invalidateQueries({ queryKey: ['master'] }),
   });
@@ -67,7 +66,6 @@ export function MasterDataPage() {
     ['breeds', t.admin.masterData.breeds],
     ['rejection-reasons', t.admin.masterData.reasons],
   ];
-  const typeName = (id: number | null | undefined) => types.data?.find((x) => x.id === id)?.name_en ?? '';
 
   return (
     <>
@@ -80,24 +78,29 @@ export function MasterDataPage() {
           </button>
         ))}
       </div>
+      <SearchBox search={search} hint={t.admin.search.masterData} />
       </TableBar>
-      {toggle.isError && <ErrorNotice />}
+      {change.isError && <ErrorNotice />}
       {current.isPending && <Loading />}
       {current.isError && <ErrorNotice onRetry={() => void current.refetch()} />}
-      {current.data && (
-        <Table head={[t.admin.field.code, t.admin.field.nameTa, t.admin.field.nameEn, t.admin.field.active, '']}>
+      {found?.length === 0 && <Empty>{t.admin.search.nothing}</Empty>}
+      {found && found.length > 0 && (
+        <Table head={[t.admin.field.code, t.admin.field.nameEn, t.admin.field.nameTa, t.admin.field.active, '']}>
           {rows.map((item) => (
             <tr key={item.id} className={item.active ? '' : 'muted'}>
               <td>
                 {item.code}
-                {kind === 'breeds' && <small> · {typeName(item.parent_id)}</small>}
+                {kind === 'breeds' && <small> · {animal(item.parent_id)?.name_en}</small>}
               </td>
-              <td>{item.name_ta}</td>
               <td>{item.name_en}</td>
+              <td>{item.name_ta}</td>
               <td><ActiveChip active={item.active} /></td>
               <td className="row-actions">
                 {canEdit && (
-                  <ConfirmButton label={item.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={toggle.isPending} onYes={() => toggle.mutate(item)} />
+                  <>
+                    <EditNames item={item} onSave={({ name_en, name_ta }) => change.mutateAsync({ id: item.id, en: name_en, ta: name_ta })} />
+                    <ConfirmButton label={item.active ? t.admin.common.turnOff : t.admin.common.turnOn} disabled={change.isPending} onYes={() => change.mutate({ id: item.id, active: !item.active })} />
+                  </>
                 )}
               </td>
             </tr>

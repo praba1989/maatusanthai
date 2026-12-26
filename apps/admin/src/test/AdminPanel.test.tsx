@@ -288,6 +288,95 @@ describe('admin panel', () => {
     expect(await screen.findByText('Page 1')).toBeInTheDocument();
   });
 
+  it('searches places of every level, opens one, and corrects its Tamil name', async () => {
+    const place = (id: number, name_en: string, name_ta: string) => ({ id, lgd_code: `${id}`, name_en, name_ta, active: true, is_sample: false });
+    const [state, district, taluk] = [place(33, 'Tamil Nadu', 'தமிழ்நாடு'), place(573, 'Erode', 'ஈரோடு'), place(5750, 'Bhavani', 'பவனி')];
+    let sent: unknown = null;
+    handlers['POST /admin/auth/login'] = () => [200, { staff: { ...moderator, role: 'super_admin' }, tokens }];
+    handlers['GET /admin/locations'] = () => [200, [state]];
+    handlers['GET /admin/locations/search'] = () => [200, [{ level: 'taluk', place: taluk, parents: [state, district] }]];
+    handlers['PATCH /admin/locations/taluk/5750'] = (body) => {
+      sent = body;
+      return [200, taluk];
+    };
+    const user = await logIn();
+    await user.click(screen.getByText('Locations', { selector: 'a' }));
+    expect(await screen.findByText('Tamil Nadu')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search'), 'bhav');
+    expect(await screen.findByText('Taluk · Erode, Tamil Nadu')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Edit name' }));
+    const tamil = screen.getByLabelText('Tamil name');
+    await user.clear(tamil);
+    await user.type(tamil, 'பவானி');
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(sent).toEqual({ active: null, name_en: 'Bhavani', name_ta: 'பவானி' }));
+    await user.click(await screen.findByRole('button', { name: 'Bhavani' }));
+    expect(await screen.findByRole('button', { name: '› Bhavani' })).toBeInTheDocument();
+    expect(screen.getByLabelText('Search')).toHaveValue('');
+  });
+
+  it('shows seller and buyer plans in tabs, and adds a plan to the open tab', async () => {
+    const plan = (id: number, audience: string, name_en: string) => ({ product: { id, code: `p${id}`, audience, name_en, name_ta: name_en, price_paise: 9900, quantity: 1, is_free: false, popular: false, play_product_id: `p${id}`, sort_order: id }, active: true, sold: 0 });
+    let sent: unknown = null;
+    handlers['POST /admin/auth/login'] = () => [200, { staff: { ...moderator, role: 'super_admin' }, tokens }];
+    handlers['GET /admin/products'] = () => [200, [plan(1, 'seller', 'Post plan'), plan(2, 'buyer', 'Contact plan')]];
+    handlers['GET /admin/orders'] = () => [200, []];
+    handlers['POST /admin/products'] = (body) => {
+      sent = body;
+      return [201, plan(3, 'buyer', 'New')];
+    };
+    const user = await logIn();
+    await user.click(screen.getByText('Plans', { selector: 'a' }));
+    expect(await screen.findByText(/Post plan/)).toBeInTheDocument();
+    expect(screen.queryByText(/Contact plan/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('tab', { name: 'Buyer plans (contacts)' }));
+    expect(screen.getByText(/Contact plan/)).toBeInTheDocument();
+    expect(screen.queryByText(/Post plan/)).not.toBeInTheDocument();
+    await user.type(screen.getByPlaceholderText('Play product ID'), 'new_buyer');
+    await user.type(screen.getByPlaceholderText('Tamil name'), 'New');
+    await user.type(screen.getByPlaceholderText('English name'), 'New');
+    await user.type(screen.getByPlaceholderText('Price (₹)'), '50');
+    await user.type(screen.getByPlaceholderText('Quantity'), '2');
+    await user.click(screen.getByRole('button', { name: 'Add' }));
+    await waitFor(() => expect(sent).toMatchObject({ audience: 'buyer', code: 'new_buyer', price_paise: 5000, quantity: 2 }));
+  });
+
+  it('filters master data while typing, and shows no edit buttons to a moderator', async () => {
+    const item = (id: number, code: string, name_en: string, parent_id: number | null = null) => ({ id, code, name_en, name_ta: `${name_en} (ta)`, active: true, sort_order: id, parent_id });
+    handlers['GET /admin/master-data/animal-types'] = () => [200, [item(1, 'cow', 'Cow'), item(2, 'goat', 'Goat')]];
+    handlers['GET /admin/master-data/breeds'] = () => [200, [item(5, 'gir', 'Gir', 1), item(6, 'boer', 'Boer', 2)]];
+    const user = await logIn();
+    await user.click(screen.getByText('Master data', { selector: 'a' }));
+    await user.click(await screen.findByRole('tab', { name: 'Breeds' }));
+    expect(await screen.findByText('Gir')).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search'), 'goat');
+    expect(screen.getByText('Boer')).toBeInTheDocument();
+    expect(screen.queryByText('Gir')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Edit name' })).not.toBeInTheDocument();
+    await user.type(screen.getByLabelText('Search'), 'xyz');
+    expect(screen.getByText(/Nothing found/)).toBeInTheDocument();
+  });
+
+  it('starts in English and remembers Tamil when it is chosen', async () => {
+    const show = () => render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider>
+          <AuthProvider>
+            <RouterProvider router={createMemoryRouter(routes, { initialEntries: ['/login'] })} />
+          </AuthProvider>
+        </I18nProvider>
+      </QueryClientProvider>,
+    );
+    localStorage.clear();
+    show();
+    expect(await screen.findByText('Staff login')).toBeInTheDocument();
+    cleanup();
+    localStorage.setItem('ms_admin_language', 'ta');
+    show();
+    expect(await screen.findByLabelText('கடவுச்சொல்')).toBeInTheDocument();
+    localStorage.clear();
+  });
+
   it('shows who a broker posted for, with a warning about the same animal', async () => {
     const post = detail(7);
     handlers['GET /admin/listings/7'] = () => [200, {

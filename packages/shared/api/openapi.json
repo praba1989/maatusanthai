@@ -2643,6 +2643,35 @@
         "title": "PinLoginIn",
         "type": "object"
       },
+      "PlaceHit": {
+        "properties": {
+          "level": {
+            "enum": [
+              "district",
+              "state",
+              "taluk",
+              "village"
+            ],
+            "type": "string"
+          },
+          "parents": {
+            "items": {
+              "$ref": "#/components/schemas/AdminPlace"
+            },
+            "type": "array"
+          },
+          "place": {
+            "$ref": "#/components/schemas/AdminPlace"
+          }
+        },
+        "required": [
+          "level",
+          "place",
+          "parents"
+        ],
+        "title": "PlaceHit",
+        "type": "object"
+      },
       "PlaceOut": {
         "properties": {
           "id": {
@@ -4253,6 +4282,18 @@
             "allowEmptyValue": false,
             "allowReserved": false,
             "deprecated": false,
+            "description": "Parameter q",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
             "description": "Parameter start",
             "in": "query",
             "name": "start",
@@ -4562,6 +4603,18 @@
             "required": false,
             "schema": {
               "type": "integer"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter q",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "type": "string"
             }
           },
           {
@@ -4976,6 +5029,69 @@
           }
         ],
         "summary": "Includes places that are turned off.",
+        "tags": [
+          "admin"
+        ]
+      }
+    },
+    "/admin/locations/search": {
+      "get": {
+        "description": "Districts and taluks come before villages. Includes places that are turned off.",
+        "operationId": "get_search_locations",
+        "parameters": [
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter q",
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PlaceHit"
+                  },
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful response"
+          },
+          "401": {
+            "description": "Unauthorized - The request has no valid credential",
+            "headers": {
+              "WWW-Authenticate": {
+                "deprecated": false,
+                "description": "The authentication challenge of the route",
+                "required": false,
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Forbidden - A guard of the route denies the user"
+          },
+          "422": {
+            "description": "Validation Error - Request data failed validation"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Places of every level by name or government code, also when spelled a little differently.",
         "tags": [
           "admin"
         ]
@@ -5986,6 +6102,18 @@
             "required": false,
             "schema": {
               "default": "open",
+              "type": "string"
+            }
+          },
+          {
+            "allowEmptyValue": false,
+            "allowReserved": false,
+            "deprecated": false,
+            "description": "Parameter q",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
               "type": "string"
             }
           },

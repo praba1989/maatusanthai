@@ -225,3 +225,9 @@ class AdminPlace(msgspec.Struct):
     name_ta: str
     active: bool
     is_sample: bool
+
+
+class PlaceHit(msgspec.Struct):
+    level: Literal["state", "district", "taluk", "village"]
+    place: AdminPlace
+    parents: list[AdminPlace]  # the places above it, the state first
