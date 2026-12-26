@@ -24,7 +24,7 @@ def test_super_admin_turns_videos_off_and_on(
 
     assert client.get("/master-data").json()["videos_on"] is True
     changed = client.patch("/admin/settings", headers=admin.headers, json={"videos_on": False})
-    assert changed.json() == {"payments_on": False, "videos_on": False}
+    assert changed.json() == {"payments_on": False, "posts_paid": False, "videos_on": False}
     log = AuditLog.objects.filter(action="settings.update").get()
     assert log.data == {"videos_on": False}
 

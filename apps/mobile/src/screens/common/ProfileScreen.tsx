@@ -111,7 +111,7 @@ export function ProfileScreen({ setup = false, onBack, onPlans, links = [] }: { 
               </View>
               {credits.data && (
                 <Text style={[text('body', 'semibold'), styles.white]}>
-                  {credits.data.payments_on ? fill(app.profile.credits, { posts: credits.data.posts_left, contacts: credits.data.contacts_left }) : app.profile.unlimited}
+                  {credits.data.payments_on ? fill(credits.data.posts_paid ? app.profile.credits : app.profile.contactCredits, { posts: credits.data.posts_left, contacts: credits.data.contacts_left }) : app.profile.unlimited}
                 </Text>
               )}
               {credits.data?.payments_on && onPlans && <Button label={app.sell.buyPlan} onPress={onPlans} />}

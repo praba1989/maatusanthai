@@ -140,6 +140,8 @@ class AppSettings(models.Model):
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     payments_on = models.BooleanField(default=False)
+    # Posting is free unless this is on. It has an effect only while payments are on.
+    posts_paid = models.BooleanField(default=False, db_default=False)
     videos_on = models.BooleanField(default=True, db_default=True)  # may sellers add a video to a post?
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -151,3 +153,7 @@ class AppSettings(models.Model):
     def load(cls) -> "AppSettings":
         settings, _ = cls.objects.get_or_create(id=1)
         return settings
+
+    @property
+    def charges_posts(self) -> bool:
+        return self.payments_on and self.posts_paid

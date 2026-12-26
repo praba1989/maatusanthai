@@ -41,6 +41,7 @@ class ProductOut(msgspec.Struct):
 
 class PlansOut(msgspec.Struct):
     payments_on: bool
+    posts_paid: bool  # false: posting is free, and there are no seller plans
     posts_left: int
     contacts_left: int
     products: list[ProductOut]
@@ -100,8 +101,10 @@ def _order_out(o: Order) -> OrderOut:
 def products(request: Request, audience: Literal["seller", "buyer"] | None = None) -> PlansOut:
     """Plans and the payments setting. The app reads these each time, so changes need no app update."""
     user = current_user(request)
+    settings = AppSettings.load()
     return PlansOut(
-        payments_on=AppSettings.load().payments_on,
+        payments_on=settings.payments_on,
+        posts_paid=settings.charges_posts,
         posts_left=credits.balance_of(user, CreditKind.POST),
         contacts_left=credits.balance_of(user, CreditKind.CONTACT),
         products=[_product_out(p) for p in orders.available_products(audience)],
@@ -205,6 +208,7 @@ class AdminProductOut(msgspec.Struct):
 
 class SettingsOut(msgspec.Struct):
     payments_on: bool
+    posts_paid: bool
     videos_on: bool
 
 
@@ -212,6 +216,7 @@ class SettingsIn(msgspec.Struct, forbid_unknown_fields=True):
     """Only the settings that are sent change."""
 
     payments_on: bool | None = None
+    posts_paid: bool | None = None
     videos_on: bool | None = None
 
 
@@ -304,7 +309,7 @@ def delete_product(request: Request, product_id: int) -> None:
 def get_settings(request: Request) -> SettingsOut:
     current_staff(request, StaffRole.SUPER_ADMIN)
     row = AppSettings.load()
-    return SettingsOut(payments_on=row.payments_on, videos_on=row.videos_on)
+    return SettingsOut(payments_on=row.payments_on, posts_paid=row.posts_paid, videos_on=row.videos_on)
 
 
 @admin_router.patch("/settings", **SUPER_ADMIN)
@@ -314,6 +319,8 @@ def update_settings(request: Request, data: SettingsIn) -> SettingsOut:
     changes: dict[str, JsonValue] = {}
     if data.payments_on is not None:
         changes["payments_on"] = row.payments_on = data.payments_on
+    if data.posts_paid is not None:
+        changes["posts_paid"] = row.posts_paid = data.posts_paid
     if data.videos_on is not None:
         changes["videos_on"] = row.videos_on = data.videos_on
     if not changes:
@@ -327,7 +334,7 @@ def update_settings(request: Request, data: SettingsIn) -> SettingsOut:
         data=changes,
         ip=client_ip(request),
     )
-    return SettingsOut(payments_on=row.payments_on, videos_on=row.videos_on)
+    return SettingsOut(payments_on=row.payments_on, posts_paid=row.posts_paid, videos_on=row.videos_on)
 
 
 @admin_router.get("/orders", **SUPER_ADMIN)

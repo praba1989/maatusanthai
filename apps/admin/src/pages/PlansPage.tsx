@@ -57,6 +57,7 @@ function PlanRow({ row }: { row: AdminProduct }) {
           value={price}
           onChange={(e) => setPrice(e.target.value)}
         />
+        {Number(price) * 100 !== p.price_paise && <p role="alert">{t.admin.plans.playPriceFirst}</p>}
       </td>
       <td>
         <input
@@ -162,6 +163,7 @@ export function PlansPage() {
             ))}
           </div>
         </TableBar>
+        <p className="hint">{t.admin.plans.playPrice}</p>
         <Table head={head}>
           {products.data
             .filter((row) => row.product.audience === audience)

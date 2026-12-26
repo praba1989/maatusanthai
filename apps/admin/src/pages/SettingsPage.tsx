@@ -6,7 +6,7 @@ import { ErrorNotice, Loading, Modal } from '../components';
 import { useI18n } from '../i18n';
 import { unwrap } from '../query';
 
-type Setting = 'payments_on' | 'videos_on';
+type Setting = 'payments_on' | 'posts_paid' | 'videos_on';
 
 export function SettingsPage() {
   const { t } = useI18n();
@@ -15,7 +15,7 @@ export function SettingsPage() {
   const query = useQuery({ queryKey: ['admin-settings'], queryFn: () => unwrap(api.GET('/admin/settings')) });
   const save = useMutation({
     mutationFn: ({ setting, on }: { setting: Setting; on: boolean }) =>
-      unwrap(api.PATCH('/admin/settings', { body: { payments_on: null, videos_on: null, [setting]: on } })),
+      unwrap(api.PATCH('/admin/settings', { body: { payments_on: null, posts_paid: null, videos_on: null, [setting]: on } })),
     onSettled: () => {
       setConfirming(null);
       void client.invalidateQueries({ queryKey: ['admin-settings'] });
@@ -28,6 +28,7 @@ export function SettingsPage() {
   const { plans, settings } = t.admin;
   const rows = [
     { setting: 'payments_on' as const, text: now.payments_on ? plans.paymentsOn : plans.paymentsOff, button: now.payments_on ? plans.turnPaymentsOff : plans.turnPaymentsOn },
+    { setting: 'posts_paid' as const, text: now.posts_paid ? settings.postsPaid : settings.postsFree, button: now.posts_paid ? settings.makePostsFree : settings.makePostsPaid },
     { setting: 'videos_on' as const, text: now.videos_on ? settings.videosOn : settings.videosOff, button: now.videos_on ? settings.turnVideosOff : settings.turnVideosOn },
   ];
   return (

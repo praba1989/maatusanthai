@@ -120,7 +120,7 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
   const serverIds = new Set(own.map((l) => l.id));
   const localOnly = drafts.filter((d) => d.serverId === null || !serverIds.has(d.serverId));
   const rows: Row[] = [...localOnly.map((draft) => ({ kind: 'local' as const, draft })), ...own.map((listing) => ({ kind: 'server' as const, listing }))];
-  const paymentsOn = plans.data?.payments_on ?? false;
+  const postsPaid = plans.data?.posts_paid ?? false;
   const postsLeft = plans.data?.posts_left ?? 0;
 
   function renderServer(listing: Listing) {
@@ -166,8 +166,8 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
           )}
           {canActivate && (
             <View style={styles.wide}>
-              <Button label={app.sell.activate} variant="strong" onPress={() => setConfirm({ message: paymentsOn ? app.sell.activatePaidConfirm : app.sell.activateConfirm, action: () => act.mutate({ id: listing.id, action: 'activate' }) })} loading={act.isPending} />
-              {paymentsOn && <Text style={[text('label'), styles.center]}>{fill(app.sell.activateCost, { left: postsLeft })}</Text>}
+              <Button label={app.sell.activate} variant="strong" onPress={() => setConfirm({ message: postsPaid ? app.sell.activatePaidConfirm : app.sell.activateConfirm, action: () => act.mutate({ id: listing.id, action: 'activate' }) })} loading={act.isPending} />
+              {postsPaid && <Text style={[text('label'), styles.center]}>{fill(app.sell.activateCost, { left: postsLeft })}</Text>}
             </View>
           )}
           {(listing.status === 'live' || listing.status === 'on_hold' || listing.status === 'awaiting_plan') && !pendingEdit && (
@@ -215,7 +215,7 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
   const stats = (
     <View style={styles.stats}>
       <Stat value={listings.data ? `${live}${more}` : '–'} label={app.sell.statLive} />
-      <Stat value={!plans.data ? '–' : paymentsOn ? String(postsLeft) : app.sell.statFree} label={app.sell.statLeft} {...(paymentsOn ? { onPress: onOpenPlans } : {})} />
+      <Stat value={!plans.data ? '–' : postsPaid ? String(postsLeft) : app.sell.statFree} label={app.sell.statLeft} {...(postsPaid ? { onPress: onOpenPlans } : {})} />
       <Stat value={asked} label={app.tabs.enquiries} onPress={onOpenEnquiries} />
     </View>
   );
@@ -231,7 +231,7 @@ export function MyListingsScreen({ top, onOpenDraft, onOpenPlans, onOpenEnquirie
       {notice && (
         <View style={styles.notice} accessibilityRole="alert">
           <Text style={text('body')}>{notice}</Text>
-          {paymentsOn && <Button label={app.sell.buyPlan} variant="secondary" onPress={onOpenPlans} />}
+          {postsPaid && <Button label={app.sell.buyPlan} variant="secondary" onPress={onOpenPlans} />}
         </View>
       )}
       {listings.isPending && localOnly.length === 0 ? (

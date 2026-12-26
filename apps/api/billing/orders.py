@@ -17,7 +17,7 @@ from django.utils import timezone
 
 from accounts.models import User
 from billing import credits
-from billing.models import AppSettings, LedgerReason, Order, OrderStatus, Product
+from billing.models import AppSettings, Audience, LedgerReason, Order, OrderStatus, Product
 from billing.providers import Purchase, PurchaseState, Voided, get_provider
 from core.errors import ApiError
 
@@ -36,6 +36,8 @@ def available_products(audience: str | None = None) -> QuerySet[Product]:
     rows = Product.objects.filter(active=True).filter(
         Q(starts_at__isnull=True) | Q(starts_at__lte=now), Q(ends_at__isnull=True) | Q(ends_at__gt=now)
     )
+    if not AppSettings.load().charges_posts:
+        rows = rows.exclude(audience=Audience.SELLER)  # posting is free, so there is nothing to sell
     return rows.filter(audience=audience) if audience else rows
 
 

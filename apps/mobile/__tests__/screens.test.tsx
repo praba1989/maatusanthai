@@ -292,7 +292,7 @@ describe('my animals', () => {
   test('shows the rejection reason in the seller’s language', async () => {
     mockApi({
       'GET /master-data': { body: MASTER },
-      'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+      'GET /products': { body: { payments_on: false, posts_paid: false, posts_left: 0, contacts_left: 0, products: [] } },
       'GET /me/listings': { body: [own({ status: 'draft', rejection_reason: 'blurry_photo', rejection_note: 'Take it in daylight' })] },
     });
     const tree = await render(<MyListingsScreen {...props} />, 'ta');
@@ -303,7 +303,7 @@ describe('my animals', () => {
   test('activates a post waiting for a plan, and offers plans when none are left', async () => {
     const calls = mockApi({
       'GET /master-data': { body: MASTER },
-      'GET /products': { body: { payments_on: true, posts_left: 0, contacts_left: 0, products: [] } },
+      'GET /products': { body: { payments_on: true, posts_paid: true, posts_left: 0, contacts_left: 0, products: [] } },
       'GET /me/listings': { body: [own({ status: 'awaiting_plan' })] },
       'POST /listings/5/activate': { status: 409, body: { code: 'no_posts_left', message: '', details: null } },
     });
@@ -320,7 +320,7 @@ describe('my animals', () => {
   test('asks before editing a live post', async () => {
     mockApi({
       'GET /master-data': { body: MASTER },
-      'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+      'GET /products': { body: { payments_on: false, posts_paid: false, posts_left: 0, contacts_left: 0, products: [] } },
       'GET /me/listings': { body: [own({ status: 'live', days_left: 12 })] },
     });
     const onOpenDraft = jest.fn();
@@ -336,7 +336,7 @@ describe('my animals', () => {
   test('deletes an unfinished post after asking, and says so when there is a problem', async () => {
     const routes: Parameters<typeof mockApi>[0] = {
       'GET /master-data': { body: MASTER },
-      'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+      'GET /products': { body: { payments_on: false, posts_paid: false, posts_left: 0, contacts_left: 0, products: [] } },
       'GET /me/listings': { body: [own({ status: 'draft' })] },
       'DELETE /listings/5': { status: 500, body: { code: 'server_error', message: '', details: null } },
     };
@@ -357,7 +357,7 @@ describe('my animals', () => {
   test('a live post cannot be deleted by the seller', async () => {
     mockApi({
       'GET /master-data': { body: MASTER },
-      'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+      'GET /products': { body: { payments_on: false, posts_paid: false, posts_left: 0, contacts_left: 0, products: [] } },
       'GET /me/listings': { body: [own({ status: 'live', days_left: 12 })] },
     });
     expect(allText(await render(<MyListingsScreen {...props} />))).not.toContain('Delete');
@@ -366,7 +366,7 @@ describe('my animals', () => {
   test('empty state offers to post an animal', async () => {
     mockApi({
       'GET /master-data': { body: MASTER },
-      'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+      'GET /products': { body: { payments_on: false, posts_paid: false, posts_left: 0, contacts_left: 0, products: [] } },
       'GET /me/listings': { body: [] },
     });
     const tree = await render(<MyListingsScreen {...props} />);

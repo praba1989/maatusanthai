@@ -80,6 +80,7 @@ export const appTa: Widen<typeof appEn> = {
     deleteConfirm: 'உங்கள் பதிவுகள் நீக்கப்படும், நீங்கள் வெளியேற்றப்படுவீர்கள். இதை மாற்ற முடியாது. நீக்கவா?',
     language: 'மொழி',
     credits: 'மீதமுள்ள பதிவுகள்: {posts}. தொடர்புகள்: {contacts}',
+    contactCredits: 'பதிவிடுவது இலவசம். மீதமுள்ள தொடர்புகள்: {contacts}',
     unlimited: 'இப்போது பதிவிடுவதும் தொடர்பு பெறுவதும் இலவசம்',
   },
   voice: {
@@ -338,6 +339,7 @@ export const appTa: Widen<typeof appEn> = {
     popular: 'பிரபலம்',
     buy: '₹{price}-க்கு வாங்கு',
     balance: 'மீதமுள்ள பதிவுகள்: {posts}. தொடர்புகள்: {contacts}',
+    contactBalance: 'பதிவிடுவது இலவசம். மீதமுள்ள தொடர்புகள்: {contacts}',
     freeNow: 'இப்போது எல்லாம் இலவசம். திட்டங்கள் பின்னர் தொடங்கும்.',
     pending: 'பணம் நிலுவையில் உள்ளது. Google உறுதிசெய்ததும் சேர்ப்போம்.',
     added: 'உங்கள் இருப்பில் சேர்க்கப்பட்டது',

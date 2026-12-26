@@ -29,7 +29,7 @@ async function asBroker(routes: Routes, me: object = BROKER) {
     'POST /auth/refresh': { body: { access_token: 'a', refresh_token: 'b' } },
     'GET /me': { body: me },
     'GET /master-data': { body: MASTER },
-    'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+    'GET /products': { body: { payments_on: false, posts_paid: false, posts_left: 0, contacts_left: 0, products: [] } },
     ...routes,
   });
 }

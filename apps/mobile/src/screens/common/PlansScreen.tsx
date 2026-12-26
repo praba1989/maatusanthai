@@ -62,25 +62,26 @@ export function PlansScreen({ onBack }: { onBack: () => void }) {
     );
   }
   const data = plans.data;
-  const groups: { title: string; audience: string; unit: string }[] = [
+  const paid = data.products.filter((p) => !p.is_free);
+  const groups = [
     { title: app.plans.sellerPlans, audience: 'seller', unit: app.plans.posts },
     { title: app.plans.buyerPlans, audience: 'buyer', unit: app.plans.contacts },
-  ];
+  ].filter((group) => paid.some((p) => p.audience === group.audience)); // no seller plans while posting is free
 
   return (
     <View style={styles.screen}>
       <ScreenHeader title={app.plans.title} onBack={onBack} />
       <OfflineBanner />
       <ScrollView contentContainerStyle={styles.body}>
-        <Text style={[text('heading', 'semibold'), styles.balance]}>{fill(app.plans.balance, { posts: data.posts_left, contacts: data.contacts_left })}</Text>
+        <Text style={[text('heading', 'semibold'), styles.balance]}>{fill(data.payments_on && !data.posts_paid ? app.plans.contactBalance : app.plans.balance, { posts: data.posts_left, contacts: data.contacts_left })}</Text>
         {!data.payments_on ? (
           <Text style={text('body')}>{app.plans.freeNow}</Text>
         ) : (
           groups.map((group) => (
             <View key={group.audience} style={styles.group}>
               <Text style={text('heading', 'semibold')}>{group.title}</Text>
-              {data.products
-                .filter((p) => p.audience === group.audience && !p.is_free)
+              {paid
+                .filter((p) => p.audience === group.audience)
                 .map((product) => (
                   <View key={product.id} style={[styles.card, product.popular && styles.popular]}>
                     {product.popular && <Text style={[text('label', 'semibold'), styles.badge]}>{app.plans.popular}</Text>}

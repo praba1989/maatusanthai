@@ -281,17 +281,51 @@ def test_plan_and_setting_changes_show_without_an_app_update(
 ) -> None:
     session = login("9876533332")
     admin = staff_login("super_admin")
+    f.payments(False)
     before = client.get("/products?audience=seller", headers=session.headers).json()
     assert before["payments_on"] is False
-    basic = next(p for p in before["products"] if p["code"] == "basic_seller")
+    assert before["products"] == []  # posting is free now
+    plans = client.get("/admin/products", headers=admin.headers).json()
+    basic, gold = (
+        next(p["product"] for p in plans if p["product"]["code"] == code)
+        for code in ("basic_seller", "gold_seller")
+    )
     client.patch(f"/admin/products/{basic['id']}", headers=admin.headers, json={"price_paise": 12900})
     client.patch("/admin/settings", headers=admin.headers, json={"payments_on": True})
-    gold = next(p for p in before["products"] if p["code"] == "gold_seller")
     client.patch(f"/admin/products/{gold['id']}", headers=admin.headers, json={"active": False})
     after = client.get("/products?audience=seller", headers=session.headers).json()
     assert after["payments_on"] is True
     assert next(p for p in after["products"] if p["code"] == "basic_seller")["price_paise"] == 12900
     assert "gold_seller" not in {p["code"] for p in after["products"]}
+
+
+def test_posting_is_free_while_contacts_are_paid(
+    client: TestClient, seeded: None, login: Callable[[str], Session], staff_login: Callable[[str], Session]
+) -> None:
+    session = login("9876533377")
+    admin = staff_login("super_admin")
+    client.patch("/admin/settings", headers=admin.headers, json={"payments_on": True})
+    plans = client.get("/products", headers=session.headers).json()
+    assert (plans["payments_on"], plans["posts_paid"]) == (True, False)
+    assert {p["audience"] for p in plans["products"]} == {"buyer"}
+    refused = client.post("/orders", headers=session.headers, json={"product_id": basic_seller().pk})
+    assert refused.status_code == 404
+
+    seller = User.objects.get(pk=session.user_id)
+    before = credits.balance_of(seller, "post")
+    item = f.listing(seller=seller, status="pending")
+    listing_service.approve(f.staff(), item.pk)
+    waiting = f.listing(seller=f.user(), status="awaiting_plan")  # from a time when posts were paid
+    listing_service.activate(waiting.seller, waiting.pk)
+    for post in (item, waiting):
+        post.refresh_from_db()
+        assert post.status == "live"
+    assert credits.balance_of(seller, "post") == before
+
+    client.patch("/admin/settings", headers=admin.headers, json={"posts_paid": True})
+    plans = client.get("/products", headers=session.headers).json()
+    assert plans["posts_paid"] is True
+    assert {p["audience"] for p in plans["products"]} == {"buyer", "seller"}
 
 
 def test_free_plan_quantities_change_for_new_users_only(

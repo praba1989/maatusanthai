@@ -2834,6 +2834,9 @@
           "posts_left": {
             "type": "integer"
           },
+          "posts_paid": {
+            "type": "boolean"
+          },
           "products": {
             "items": {
               "$ref": "#/components/schemas/ProductOut"
@@ -2843,6 +2846,7 @@
         },
         "required": [
           "payments_on",
+          "posts_paid",
           "posts_left",
           "contacts_left",
           "products"
@@ -4369,6 +4373,17 @@
             ],
             "default": null
           },
+          "posts_paid": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
           "videos_on": {
             "anyOf": [
               {
@@ -4389,12 +4404,16 @@
           "payments_on": {
             "type": "boolean"
           },
+          "posts_paid": {
+            "type": "boolean"
+          },
           "videos_on": {
             "type": "boolean"
           }
         },
         "required": [
           "payments_on",
+          "posts_paid",
           "videos_on"
         ],
         "title": "SettingsOut",

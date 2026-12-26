@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -217,10 +217,10 @@ describe('admin panel', () => {
   it('asks before turning payments on, and only for a super admin', async () => {
     let sent: unknown = null;
     handlers['POST /admin/auth/login'] = () => [200, { staff: { ...moderator, role: 'super_admin' }, tokens }];
-    handlers['GET /admin/settings'] = () => [200, { payments_on: false, videos_on: true }];
+    handlers['GET /admin/settings'] = () => [200, { payments_on: false, posts_paid: false, videos_on: true }];
     handlers['PATCH /admin/settings'] = (body) => {
       sent = body;
-      return [200, { payments_on: true, videos_on: true }];
+      return [200, { payments_on: true, posts_paid: false, videos_on: true }];
     };
     const user = await logIn();
     await user.click(screen.getByText('Settings', { selector: 'a' }));
@@ -228,10 +228,10 @@ describe('admin panel', () => {
     expect(screen.getByText('This changes the app for every user at once. Continue?', { selector: 'p' })).toBeInTheDocument();
     expect(sent).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Yes' }));
-    await waitFor(() => expect(sent).toEqual({ payments_on: true, videos_on: null }));
+    await waitFor(() => expect(sent).toEqual({ payments_on: true, posts_paid: null, videos_on: null }));
     await user.click(screen.getByRole('button', { name: 'Turn videos off' }));
     await user.click(screen.getByRole('button', { name: 'Yes' }));
-    await waitFor(() => expect(sent).toEqual({ payments_on: null, videos_on: false }));
+    await waitFor(() => expect(sent).toEqual({ payments_on: null, posts_paid: null, videos_on: false }));
   });
 
   it('lets a moderator return a contact from a wrong-number report', async () => {
@@ -332,6 +332,15 @@ describe('admin panel', () => {
     await user.click(screen.getByText('Plans', { selector: 'a' }));
     expect(await screen.findByText(/Post plan/)).toBeInTheDocument();
     expect(screen.queryByText(/Contact plan/)).not.toBeInTheDocument();
+    // Google charges its own price, so a changed price brings a reminder.
+    expect(screen.getByText(/change it in Play Console too/)).toBeInTheDocument();
+    const reminder = 'Change this price in Play Console first.';
+    expect(screen.queryByText(reminder)).not.toBeInTheDocument();
+    const field = within(screen.getByRole('table')).getByRole('spinbutton', { name: 'Price (₹)' });
+    await user.type(field, '9');
+    expect(screen.getByText(reminder)).toBeInTheDocument();
+    await user.type(field, '{backspace}');
+    expect(screen.queryByText(reminder)).not.toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Buyer plans (contacts)' }));
     expect(screen.getByText(/Contact plan/)).toBeInTheDocument();
     expect(screen.queryByText(/Post plan/)).not.toBeInTheDocument();

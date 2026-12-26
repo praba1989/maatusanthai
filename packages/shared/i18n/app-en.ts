@@ -76,6 +76,7 @@ export const appEn = {
     deleteConfirm: 'Your posts will be removed and you will be logged out. This cannot be undone. Delete?',
     language: 'Language',
     credits: 'Posts left: {posts}. Contacts left: {contacts}',
+    contactCredits: 'Posting is free. Contacts left: {contacts}',
     unlimited: 'Posting and contacts are free for now',
   },
   voice: {
@@ -334,6 +335,7 @@ export const appEn = {
     popular: 'Popular',
     buy: 'Buy for ₹{price}',
     balance: 'Posts left: {posts}. Contacts left: {contacts}',
+    contactBalance: 'Posting is free. Contacts left: {contacts}',
     freeNow: 'Everything is free for now. Plans will start later.',
     pending: 'Payment is pending. We will add it when Google confirms.',
     added: 'Added to your balance',

@@ -316,8 +316,8 @@ def _check_complete(listing: Listing) -> None:
 
 
 def _use_post(listing: Listing, reason: str, key: str) -> bool:
-    """Takes one post from the seller. Returns False when payments are off (posting is free)."""
-    if not AppSettings.load().payments_on:
+    """Takes one post from the seller. Returns False when posting is free."""
+    if not AppSettings.load().charges_posts:
         return False
     credits.apply(
         listing.seller,
@@ -327,7 +327,7 @@ def _use_post(listing: Listing, reason: str, key: str) -> bool:
 
 
 def _has_post(listing: Listing) -> bool:
-    return not AppSettings.load().payments_on or credits.balance_of(listing.seller, CreditKind.POST) > 0
+    return not AppSettings.load().charges_posts or credits.balance_of(listing.seller, CreditKind.POST) > 0
 
 
 def _still_for_sale(listing: Listing, now: datetime) -> None:

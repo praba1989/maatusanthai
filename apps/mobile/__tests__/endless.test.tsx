@@ -98,7 +98,7 @@ test('a broker reaches every own post, and the count says when there are more', 
   });
   mockApi({
     'GET /master-data': { body: MASTER },
-    'GET /products': { body: { payments_on: false, posts_left: 0, contacts_left: 0, products: [] } },
+    'GET /products': { body: { payments_on: false, posts_paid: false, posts_left: 0, contacts_left: 0, products: [] } },
     'GET /me/enquiries': { body: { items: [], next_cursor: null } },
     'GET /me/listings': (_body, url) => ({ body: count(Number(url.searchParams.get('offset')), Math.min(42, Number(url.searchParams.get('offset')) + Number(url.searchParams.get('limit')))).map((i) => own(i + 1)) }),
   });

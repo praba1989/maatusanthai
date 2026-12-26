@@ -2029,6 +2029,7 @@ export interface components {
             contacts_left: number;
             payments_on: boolean;
             posts_left: number;
+            posts_paid: boolean;
             products: components["schemas"]["ProductOut"][];
         };
         /** Point */
@@ -2405,11 +2406,14 @@ export interface components {
             /** @default null */
             payments_on: boolean | null;
             /** @default null */
+            posts_paid: boolean | null;
+            /** @default null */
             videos_on: boolean | null;
         };
         /** SettingsOut */
         "billing.api.SettingsOut": {
             payments_on: boolean;
+            posts_paid: boolean;
             videos_on: boolean;
         };
         /** SettingsIn */

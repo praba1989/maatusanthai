@@ -220,8 +220,9 @@ Posts and contacts are separate balances. Unused balance does not expire. A top-
 
 - Plans are one-time purchases, not subscriptions.
 - The super admin controls name, price, quantity, dates and on/off without a code change. A sold plan can be turned off but not deleted.
-- Plans and settings are the same for every district. Two app-wide settings are controlled by the super admin: `payments_on`, and `videos_on` (on by default). With videos off, sellers cannot add a video; videos already in posts stay.
+- Plans and settings are the same for every district. Three app-wide settings are controlled by the super admin: `payments_on`, `posts_paid` (below), and `videos_on` (on by default). With videos off, sellers cannot add a video; videos already in posts stay.
 - Free posts and contacts come from the Free plan. The super admin changes its quantities, for example from 3 and 5 in the pilot to 1 and 1 after it. Users keep what they were already given.
+- Decided on 2026-12-26: **posting is free for everyone, brokers too; only contacts are paid.** Seller plans stay in the database but are hidden in the app and cannot be bought. The super admin can charge for posts again with the setting `posts_paid` (off by default; it has an effect only while `payments_on` is true).
 - While `payments_on` is false, posting, activating and unlocking are free and unlimited. The app then shows "100" as posts left; it is only a number to show, and nobody is given these posts. Posts still go on hold after 30 days.
 - Store money as whole paise. Keep a ledger row for every balance change.
 

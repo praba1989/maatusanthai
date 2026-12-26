@@ -76,8 +76,8 @@ def ready_photo(item: Listing) -> ListingMedia:
     )
 
 
-def payments(on: bool) -> None:
-    AppSettings.objects.update_or_create(id=1, defaults={"payments_on": on})
+def payments(on: bool, posts_paid: bool = True) -> None:
+    AppSettings.objects.update_or_create(id=1, defaults={"payments_on": on, "posts_paid": posts_paid})
 
 
 def give_posts(seller: User, amount: int) -> None:

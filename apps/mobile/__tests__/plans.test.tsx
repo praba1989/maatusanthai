@@ -18,7 +18,7 @@ const bought = store({ kind: 'purchased', purchaseToken: 'token' });
 async function buy(use: Store, routes: Routes = {}, label = 'Buy for ₹99'): Promise<string> {
   setStore(use);
   mockApi({
-    'GET /products': { body: { payments_on: true, posts_left: 1, contacts_left: 5, products: [PRODUCT] } },
+    'GET /products': { body: { payments_on: true, posts_paid: true, posts_left: 1, contacts_left: 5, products: [PRODUCT] } },
     'POST /orders': { body: ORDER },
     ...routes,
   });
@@ -82,4 +82,13 @@ test('reads the answers of the Android part', async () => {
   await expect(play.buy(request)).rejects.toThrow();
   native.products.mockRejectedValueOnce(Object.assign(new Error('x'), { code: 'unavailable' }));
   expect(await play.prices(['basic_seller'])).toBeNull();
+});
+
+test('while posting is free, only the plans for contacts are shown', async () => {
+  const contacts = { ...PRODUCT, id: 3, code: 'basic_buyer', audience: 'buyer', quantity: 5, play_product_id: 'basic_buyer' };
+  mockApi({ 'GET /products': { body: { payments_on: true, posts_paid: false, posts_left: 1, contacts_left: 5, products: [contacts] } } });
+  const text = allText(await render(<PlansScreen onBack={jest.fn()} />));
+  expect(text).toContain('Posting is free. Contacts left: 5');
+  expect(text).toContain('Plans for contacts');
+  expect(text).not.toContain('Plans for posting');
 });
