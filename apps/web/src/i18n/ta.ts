@@ -214,6 +214,7 @@ export const ta: WebText = {
   legalDate: 'கடைசியாகப் புதுப்பித்தது: {date}',
   contact: {
     name: 'நிறுவனத்தின் பெயர்',
+    person: 'தொடர்புக்கு',
     address: 'முகவரி',
     email: 'மின்னஞ்சல்',
     phone: 'தொலைபேசி',

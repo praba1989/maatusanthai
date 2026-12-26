@@ -20,6 +20,7 @@ const legal = page === 'privacy' || page === 'terms';
 const showContact = legal || page === 'contact' || page === 'delete-account';
 const contact = [
   [t.contact.name, business.legalName],
+  ...(business.contactPerson ? [[t.contact.person, business.contactPerson] as const] : []),
   [t.contact.address, business.address],
   // Without an email, the contact page leaves the line out; the legal pages say it is still to be added.
   ...(business.email || page !== 'contact' ? [[t.contact.email, business.email] as const] : []),

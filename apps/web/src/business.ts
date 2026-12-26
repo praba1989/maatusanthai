@@ -4,6 +4,8 @@
  */
 export interface Business {
   legalName: string | null;
+  /** The person to contact, shown on the contact and legal pages. Null: the line is left out. */
+  contactPerson: string | null;
   address: string | null;
   email: string | null;
   phone: string | null;
@@ -16,6 +18,7 @@ export interface Business {
 
 export const business: Business = {
   legalName: 'MaatuSanthai',
+  contactPerson: 'Hemapriya P',
   address: 'Chennai',
   email: 'support@maatusanthai.com',
   phone: null,

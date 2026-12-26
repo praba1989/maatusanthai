@@ -198,6 +198,7 @@ export const en = {
   legalDate: 'Last updated: {date}',
   contact: {
     name: 'Business name',
+    person: 'Contact person',
     address: 'Address',
     email: 'Email',
     phone: 'Phone',
