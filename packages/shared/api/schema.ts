@@ -1789,6 +1789,7 @@ export interface components {
             declaration_version: string;
             min_age_months: number;
             rejection_reasons: components["schemas"]["RejectionReasonOut"][];
+            videos_on: boolean;
         };
         /** MasterItem */
         MasterItem: {
@@ -2325,13 +2326,20 @@ export interface components {
             taluk: components["schemas"]["PlaceOut"];
             village: components["schemas"]["PlaceOut"];
         };
-        /** SettingsIn */
+        /**
+         * SettingsIn
+         * @description Only the settings that are sent change.
+         */
         "billing.api.SettingsIn": {
-            payments_on: boolean;
+            /** @default null */
+            payments_on: boolean | null;
+            /** @default null */
+            videos_on: boolean | null;
         };
         /** SettingsOut */
         "billing.api.SettingsOut": {
             payments_on: boolean;
+            videos_on: boolean;
         };
         /** SettingsIn */
         "notifications.api.SettingsIn": {

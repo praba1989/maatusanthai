@@ -77,6 +77,9 @@ export function emptyDraft(localId: string): Draft {
   };
 }
 
+/** Nothing was chosen yet, so there is no post to keep. */
+export const isUntouched = (draft: Draft) => draft.serverId === null && draft.animalTypeId === null;
+
 export function isDraftList(value: unknown): value is Draft[] {
   return (
     Array.isArray(value) &&

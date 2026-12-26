@@ -1823,13 +1823,17 @@
               "$ref": "#/components/schemas/RejectionReasonOut"
             },
             "type": "array"
+          },
+          "videos_on": {
+            "type": "boolean"
           }
         },
         "required": [
           "animal_types",
           "rejection_reasons",
           "declaration_version",
-          "min_age_months"
+          "min_age_months",
+          "videos_on"
         ],
         "title": "MasterDataOut",
         "type": "object"
@@ -4170,14 +4174,31 @@
         "type": "object"
       },
       "billing.api.SettingsIn": {
+        "description": "Only the settings that are sent change.",
         "properties": {
           "payments_on": {
-            "type": "boolean"
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
+          },
+          "videos_on": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null
           }
         },
-        "required": [
-          "payments_on"
-        ],
         "title": "SettingsIn",
         "type": "object"
       },
@@ -4185,10 +4206,14 @@
         "properties": {
           "payments_on": {
             "type": "boolean"
+          },
+          "videos_on": {
+            "type": "boolean"
           }
         },
         "required": [
-          "payments_on"
+          "payments_on",
+          "videos_on"
         ],
         "title": "SettingsOut",
         "type": "object"

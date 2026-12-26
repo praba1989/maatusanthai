@@ -106,7 +106,7 @@ export const appEn = {
   sell: {
     statLive: 'Live',
     statLeft: 'Posts left',
-    statFree: 'Free',
+    statFree: '5000', // only a number to show: posting has no limit while payments are off
     myListings: 'My animals',
     addAnimal: 'Post animal',
     emptyTitle: 'You have not posted an animal yet.',
@@ -168,6 +168,7 @@ export const appEn = {
     uploadFailed: 'Upload failed',
     waitingForInternet: 'Will upload when internet is back',
     processing: 'Getting ready…',
+    videosOff: 'Videos cannot be added now. Remove the video and send again.',
     uploadStopped: 'A photo or video did not arrive. Check your internet and send again.',
     stillPreparing: 'The video needs a little more time. Your post is saved. Send it again after a few minutes.',
     remove: 'Remove',

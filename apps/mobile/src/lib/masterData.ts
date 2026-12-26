@@ -23,13 +23,13 @@ async function loadMasterData(): Promise<MasterData> {
   }
 }
 
-/** Animal types, breeds and rejection reasons. Cached for a day; they rarely change. */
+/** Animal types, breeds, rejection reasons, and whether videos are allowed. Asked again after ten minutes, so an admin's change arrives soon. */
 export function useMasterData() {
   const { language } = useI18n();
   const query = useQuery({
     queryKey: ['master-data'],
     queryFn: loadMasterData,
-    staleTime: 24 * 60 * 60 * 1000,
+    staleTime: 10 * 60 * 1000,
     gcTime: Infinity,
   });
   const data: MasterData | undefined = query.data;
@@ -38,6 +38,7 @@ export function useMasterData() {
   return {
     query,
     types,
+    videosOn: data?.videos_on ?? true, // a copy saved by an older version of the app does not say it
     declarationVersion: data?.declaration_version ?? '',
     typeById: (id: number | null) => types.find((t) => t.id === id),
     typeName: (id: number | null) => {

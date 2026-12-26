@@ -132,6 +132,12 @@ export const en = {
     },
     masterData: { animalTypes: 'Animal types', breeds: 'Breeds', reasons: 'Rejection reasons' },
     staff: { addStaff: 'Add staff', password: 'Password (12 characters or more)', moderator: 'Moderator', superAdmin: 'Super admin' },
+    settings: {
+      videosOn: 'Sellers can add a video to their post.',
+      videosOff: 'Videos are off: sellers can add photos only. Videos already in posts stay.',
+      turnVideosOff: 'Turn videos off',
+      turnVideosOn: 'Turn videos on',
+    },
     plans: {
       seller: 'Seller plans (posts)',
       buyer: 'Buyer plans (contacts)',

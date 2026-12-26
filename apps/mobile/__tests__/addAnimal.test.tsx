@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React, { useEffect } from 'react';
-import { Switch } from 'react-native';
+import React, { useEffect, useState } from 'react';
+import { Switch, Text } from 'react-native';
 import { act } from 'react-test-renderer';
 
 import { useDrafts } from '../src/drafts/DraftsProvider';
@@ -8,7 +8,7 @@ import { draftFields } from '../src/drafts/fields';
 import { emptyDraft } from '../src/drafts/types';
 import { putFile } from '../src/lib/files';
 import { AddAnimalScreen } from '../src/screens/sell/AddAnimalScreen';
-import { allText, cleanup, flush, MASTER, ME, mockApi, press, render, type } from '../test/helpers';
+import { allText, cleanup, flush, MASTER, ME, mockApi, press, render, type, type Routes } from '../test/helpers';
 
 jest.mock('../src/lib/tokens', () => ({
   getAccessToken: () => 'access',
@@ -56,17 +56,17 @@ test('each step asks for what is missing, and refuses animals under six months',
 });
 
 /** A finished post on its last page, with a video that is still on the phone. */
-async function lastPage() {
+async function lastPage(routes: Routes = {}, step = 5) {
   await AsyncStorage.setItem('me', JSON.stringify(ME));
   const file = { path: 'v.mp4', contentType: 'video/mp4', size: 9, progress: 0, error: null };
   const draft = {
-    ...emptyDraft('d'), serverId: 9, animalTypeId: 1, ageYears: '3', price: '30000', step: 5,
+    ...emptyDraft('d'), serverId: 9, animalTypeId: 1, ageYears: '3', price: '30000', step,
     media: [{ ...file, localId: 'v', kind: 'video' as const, serverId: null, state: 'waiting' as const }],
   };
   await AsyncStorage.setItem(`drafts:${ME.id}`, JSON.stringify([{ ...draft, synced: draftFields(draft) }]));
   const calls = mockApi({
     'POST /auth/refresh': { body: { access_token: 'a', refresh_token: 'r' } }, 'GET /me': { body: ME }, 'GET /master-data': { body: MASTER },
-    'POST /media/upload-url': { body: { media_id: 3, upload_url: 'https://files.test/v', headers: {} } }, 'POST /media/complete': { body: {} }, 'POST /listings/9/submit': { body: {} },
+    'POST /media/upload-url': { body: { media_id: 3, upload_url: 'https://files.test/v', headers: {} } }, 'POST /media/complete': { body: {} }, 'POST /listings/9/submit': { body: {} }, ...routes,
   });
   const tree = await render(<NewDraft />);
   for (const item of tree.root.findAllByType(Switch)) await act(async () => { item.props.onValueChange(true); await Promise.resolve(); });
@@ -98,4 +98,48 @@ test('a video that does not arrive is said clearly, not shown as getting ready',
   await press(tree, 'Send for approval');
   expect(allText(tree)).toContain('did not arrive');
   expect(sent()).toBe(0);
+});
+
+test('when an admin turns videos off, the button goes and a waiting video is explained', async () => {
+  const off = { 'GET /master-data': { body: { ...MASTER, videos_on: false } }, 'POST /media/upload-url': { status: 409, body: { code: 'videos_off', message: '', details: null } } };
+  const { tree, sent } = await lastPage(off);
+  await press(tree, 'Send for approval');
+  expect(allText(tree)).toContain('Videos cannot be added now');
+  expect(sent()).toBe(0);
+  await cleanup();
+  const page = await lastPage(off, 3);
+  await press(page.tree, 'Remove');
+  expect(allText(page.tree)).toContain('Choose from gallery');
+  expect(allText(page.tree)).not.toContain('Add a short video');
+  await cleanup();
+  const on = await lastPage({}, 3);
+  await press(on.tree, 'Remove');
+  expect(allText(on.tree)).toContain('Add a short video');
+});
+
+/** Opens the form with the plus button; the phone's back button closes the page without telling it. */
+function PlusAndBack() {
+  const { drafts, create } = useDrafts();
+  const [open, setOpen] = useState<string | null>(null);
+  return (
+    <>
+      <Text>{`posts: ${drafts.length}`}</Text>
+      <Text accessibilityRole="button" accessibilityLabel="plus" onPress={() => setOpen(create().localId)} />
+      <Text accessibilityRole="button" accessibilityLabel="phone back" onPress={() => setOpen(null)} />
+      {open && <AddAnimalScreen localId={open} onBack={jest.fn()} onDone={jest.fn()} onProfile={jest.fn()} />}
+    </>
+  );
+}
+
+test('pressing plus and going back keeps no empty post; a started post stays', async () => {
+  mockApi({ 'GET /master-data': { body: MASTER } });
+  const tree = await render(<PlusAndBack />);
+  await press(tree, 'plus');
+  expect(allText(tree)).toContain('posts: 1');
+  await press(tree, 'phone back');
+  expect(allText(tree)).toContain('posts: 0');
+  await press(tree, 'plus');
+  await press(tree, 'Cow');
+  await press(tree, 'phone back');
+  expect(allText(tree)).toContain('posts: 1');
 });

@@ -17,7 +17,7 @@ import { VillagePicker } from '../../components/VillagePicker';
 import { newId, useDrafts } from '../../drafts/DraftsProvider';
 import { brokerPrice, isTooYoung, missingFields, type MissingField } from '../../drafts/fields';
 import { NO_LISTING_CHANGES } from '../../drafts/sync';
-import type { Draft, MediaKind } from '../../drafts/types';
+import { isUntouched, type Draft, type MediaKind } from '../../drafts/types';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, patch, unwrap } from '../../lib/api';
 import { deleteFile } from '../../lib/files';
@@ -44,6 +44,15 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const needsNumber = message === app.add.needAlternate;
+
+  // Leaving before choosing anything keeps no empty post, also with the phone's own back button.
+  useEffect(
+    () => () => {
+      const left = get(localId);
+      if (left && isUntouched(left)) void discard(localId);
+    },
+    [get, discard, localId],
+  );
 
   // Every step starts at the top of its page.
   const stepNow = draft?.step;
@@ -75,6 +84,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     if (code === 'animal_too_young') return app.add.tooYoung;
     if (code === 'phone_number_in_text') return app.add.descriptionHint;
     if (code === 'offline') return app.offlineSaved;
+    if (code === 'videos_off') return app.add.videosOff;
     if (code === 'upload_failed') return app.add.uploadStopped;
     if (code === 'media_not_ready') return app.add.stillPreparing;
     if (code === 'broker_rejected') return app.broker.errors.broker_rejected;
@@ -116,12 +126,6 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     const problem = canLeave(step);
     if (problem) setMessage(problem);
     else set({ step: Math.min(5, step + 1) });
-  }
-
-  /** Going back before choosing anything leaves no empty post behind. */
-  function leave() {
-    onBack();
-    if (current.serverId === null && current.animalTypeId === null) void discard(localId);
   }
 
   async function addMedia(kind: MediaKind, source: PickSource) {
@@ -170,6 +174,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
     await sync(localId, true);
     const fresh = get(localId) ?? current; // the latest copy, after the sync above
     if (fresh.syncError) throw new ApiFailure(400, fresh.syncError); // the server refused a change: do not send the old details
+    if (fresh.media.some((m) => m.error === 'videos_off')) throw new ApiFailure(409, 'videos_off');
     if (fresh.serverId === null || fresh.media.some((m) => m.state !== 'uploaded')) throw new ApiFailure(0, 'upload_failed');
     return fresh.serverId;
   }
@@ -241,7 +246,7 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title={app.sell.addAnimal} onBack={step > 1 ? () => set({ step: step - 1 }) : leave} />
+      <ScreenHeader title={app.sell.addAnimal} onBack={step > 1 ? () => set({ step: step - 1 }) : onBack} />
       <OfflineBanner message={app.offlineSaved} />
       <ScrollView ref={scroll} contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled" automaticallyAdjustKeyboardInsets>
         <StepHeader step={step} title={app.add.stepTitles[STEP_KEYS[step - 1] ?? 'type']} />
@@ -315,8 +320,8 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
             <MediaList media={current.media} onRemove={(id) => void removeMedia(id)} onRetry={() => void sync(localId, true)} />
             <Button label={app.add.addPhoto} variant="secondary" onPress={() => void addMedia('photo', 'camera')} />
             <Button label={app.add.choosePhoto} variant="secondary" onPress={() => void addMedia('photo', 'gallery')} />
-            {!current.media.some((m) => m.kind === 'video') && <Button label={app.add.addVideo} variant="secondary" onPress={() => setChoosing('video')} />}
-            {choosing === 'video' && sources('video')}
+            {master.videosOn && !current.media.some((m) => m.kind === 'video') && <Button label={app.add.addVideo} variant="secondary" onPress={() => setChoosing('video')} />}
+            {master.videosOn && choosing === 'video' && sources('video')}
             <Button label={app.add.addPaper} variant="secondary" onPress={() => setChoosing('document')} />
             {choosing === 'document' && sources('document')}
           </>

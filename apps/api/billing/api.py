@@ -205,10 +205,14 @@ class AdminProductOut(msgspec.Struct):
 
 class SettingsOut(msgspec.Struct):
     payments_on: bool
+    videos_on: bool
 
 
 class SettingsIn(msgspec.Struct, forbid_unknown_fields=True):
-    payments_on: bool
+    """Only the settings that are sent change."""
+
+    payments_on: bool | None = None
+    videos_on: bool | None = None
 
 
 class AdminOrderOut(msgspec.Struct):
@@ -299,24 +303,31 @@ def delete_product(request: Request, product_id: int) -> None:
 @admin_router.get("/settings", **SUPER_ADMIN)
 def get_settings(request: Request) -> SettingsOut:
     current_staff(request, StaffRole.SUPER_ADMIN)
-    return SettingsOut(payments_on=AppSettings.load().payments_on)
+    row = AppSettings.load()
+    return SettingsOut(payments_on=row.payments_on, videos_on=row.videos_on)
 
 
 @admin_router.patch("/settings", **SUPER_ADMIN)
 def update_settings(request: Request, data: SettingsIn) -> SettingsOut:
     staff = current_staff(request, StaffRole.SUPER_ADMIN)
     row = AppSettings.load()
-    row.payments_on = data.payments_on
-    row.save()
+    changes: dict[str, JsonValue] = {}
+    if data.payments_on is not None:
+        changes["payments_on"] = row.payments_on = data.payments_on
+    if data.videos_on is not None:
+        changes["videos_on"] = row.videos_on = data.videos_on
+    if not changes:
+        raise ApiError(400, "nothing_to_change", "Send at least one setting")
+    row.save(update_fields=[*changes, "updated_at"])
     audit.record(
         staff,
         "settings.update",
         target_type="app_settings",
         target_id=1,
-        data={"payments_on": data.payments_on},
+        data=changes,
         ip=client_ip(request),
     )
-    return SettingsOut(payments_on=row.payments_on)
+    return SettingsOut(payments_on=row.payments_on, videos_on=row.videos_on)
 
 
 @admin_router.get("/orders", **SUPER_ADMIN)

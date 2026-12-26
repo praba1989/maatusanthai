@@ -5,7 +5,7 @@ import { useAuth } from '../auth';
 import { deleteFile } from '../lib/files';
 import { loadJson, remove, saveJson } from '../lib/storage';
 import { syncDraft } from './sync';
-import { emptyDraft, isDraftList, type Draft } from './types';
+import { emptyDraft, isDraftList, isUntouched, type Draft } from './types';
 
 /** Each account has its own drafts, so the next person to log in on this phone does not see them. */
 const keyFor = (userId: number) => `drafts:${userId}`;
@@ -57,7 +57,7 @@ function UserDrafts({ children, userId }: { children: ReactNode; userId: number 
         await remove(OLD_KEY);
       }
       // An upload cut off by closing the app starts again.
-      const restored = (saved ?? []).map((d) => ({ ...d, media: d.media.map((m) => (m.state === 'uploading' ? { ...m, state: 'waiting' as const, progress: 0 } : m)) }));
+      const restored = (saved ?? []).filter((d) => !isUntouched(d)).map((d) => ({ ...d, media: d.media.map((m) => (m.state === 'uploading' ? { ...m, state: 'waiting' as const, progress: 0 } : m)) }));
       latest.current = restored;
       setDrafts(restored);
       setReady(true);

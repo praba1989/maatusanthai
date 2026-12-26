@@ -7,6 +7,7 @@ from django.conf import settings
 from django.db import transaction
 
 from accounts.models import User
+from billing.models import AppSettings
 from core.errors import ApiError
 from core.storage import s3_client
 from listings import service
@@ -22,6 +23,8 @@ def create_upload(
         raise ApiError(400, "file_type_not_allowed", "This kind of file is not allowed", {"kind": kind})
     if size_bytes <= 0 or size_bytes > rule.max_bytes:
         raise ApiError(400, "file_too_large", "The file is too large", {"max_bytes": rule.max_bytes})
+    if kind == MediaKind.VIDEO and not AppSettings.load().videos_on:
+        raise ApiError(409, "videos_off", "Videos cannot be added now")
     with transaction.atomic():
         listing = service.lock_own(user, listing_id)
         edit = service.edit_draft_for_media(listing)

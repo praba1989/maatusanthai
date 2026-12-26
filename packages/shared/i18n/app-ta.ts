@@ -110,7 +110,7 @@ export const appTa: Widen<typeof appEn> = {
   sell: {
     statLive: 'விற்பனையில்',
     statLeft: 'பதிவு மீதம்',
-    statFree: 'இலவசம்',
+    statFree: '5000', // only a number to show: posting has no limit while payments are off
     myListings: 'என் கால்நடைகள்',
     addAnimal: 'கால்நடையைப் பதிவிடு',
     emptyTitle: 'நீங்கள் இன்னும் கால்நடையைப் பதிவிடவில்லை.',
@@ -172,6 +172,7 @@ export const appTa: Widen<typeof appEn> = {
     uploadFailed: 'பதிவேற்றம் தோல்வி',
     waitingForInternet: 'இணையம் வந்ததும் பதிவேற்றப்படும்',
     processing: 'தயாராகிறது…',
+    videosOff: 'இப்போது வீடியோ சேர்க்க முடியாது. வீடியோவை நீக்கிவிட்டு மீண்டும் அனுப்புங்கள்.',
     uploadStopped: 'ஒரு படம் அல்லது வீடியோ வந்து சேரவில்லை. இணையத்தைச் சரிபார்த்து மீண்டும் அனுப்புங்கள்.',
     stillPreparing: 'வீடியோ தயாராக இன்னும் சிறிது நேரம் ஆகும். உங்கள் பதிவு சேமிக்கப்பட்டுள்ளது. சில நிமிடங்கள் கழித்து மீண்டும் அனுப்புங்கள்.',
     remove: 'நீக்கு',

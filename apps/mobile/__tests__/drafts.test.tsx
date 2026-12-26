@@ -32,12 +32,12 @@ async function openAs(id: number): Promise<string> {
 }
 
 test('another account on the same phone does not see saved drafts', async () => {
-  await AsyncStorage.setItem('drafts:1', JSON.stringify([emptyDraft('mine')]));
+  await AsyncStorage.setItem('drafts:1', JSON.stringify([{ ...emptyDraft('mine'), animalTypeId: 1 }]));
   expect(await openAs(2)).toBe('none');
 });
 
 test('the owner of a draft sees it again', async () => {
-  await AsyncStorage.setItem('drafts:1', JSON.stringify([emptyDraft('mine')]));
+  await AsyncStorage.setItem('drafts:1', JSON.stringify([{ ...emptyDraft('mine'), animalTypeId: 1 }]));
   expect(await openAs(1)).toBe('mine');
 });
 

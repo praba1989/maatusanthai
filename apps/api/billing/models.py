@@ -140,6 +140,7 @@ class AppSettings(models.Model):
 
     id = models.PositiveSmallIntegerField(primary_key=True, default=1)
     payments_on = models.BooleanField(default=False)
+    videos_on = models.BooleanField(default=True, db_default=True)  # may sellers add a video to a post?
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

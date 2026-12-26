@@ -5,6 +5,7 @@ from django.conf import settings
 from django_bolt import Router
 from django_bolt.auth import AllowAny
 
+from billing.models import AppSettings
 from catalog.models import AnimalType, Breed, RejectionReason
 
 router = Router(tags=["master-data"])
@@ -37,6 +38,7 @@ class MasterDataOut(msgspec.Struct):
     rejection_reasons: list[RejectionReasonOut]
     declaration_version: str
     min_age_months: int
+    videos_on: bool  # may sellers add a video? The super admin decides.
 
 
 @router.get("/master-data", guards=[AllowAny()])
@@ -63,4 +65,5 @@ def master_data() -> MasterDataOut:
         ],
         declaration_version=settings.DECLARATION_VERSION,
         min_age_months=6,
+        videos_on=AppSettings.load().videos_on,
     )

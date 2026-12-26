@@ -217,10 +217,10 @@ describe('admin panel', () => {
   it('asks before turning payments on, and only for a super admin', async () => {
     let sent: unknown = null;
     handlers['POST /admin/auth/login'] = () => [200, { staff: { ...moderator, role: 'super_admin' }, tokens }];
-    handlers['GET /admin/settings'] = () => [200, { payments_on: false }];
+    handlers['GET /admin/settings'] = () => [200, { payments_on: false, videos_on: true }];
     handlers['PATCH /admin/settings'] = (body) => {
       sent = body;
-      return [200, { payments_on: true }];
+      return [200, { payments_on: true, videos_on: true }];
     };
     const user = await logIn();
     await user.click(screen.getByText('Settings', { selector: 'a' }));
@@ -228,7 +228,10 @@ describe('admin panel', () => {
     expect(screen.getByText('This changes the app for every user at once. Continue?', { selector: 'p' })).toBeInTheDocument();
     expect(sent).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Yes' }));
-    await waitFor(() => expect(sent).toEqual({ payments_on: true }));
+    await waitFor(() => expect(sent).toEqual({ payments_on: true, videos_on: null }));
+    await user.click(screen.getByRole('button', { name: 'Turn videos off' }));
+    await user.click(screen.getByRole('button', { name: 'Yes' }));
+    await waitFor(() => expect(sent).toEqual({ payments_on: null, videos_on: false }));
   });
 
   it('lets a moderator return a contact from a wrong-number report', async () => {
