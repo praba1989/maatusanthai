@@ -106,6 +106,13 @@ android {
         // Google Play refuses a number it has seen before; the GitHub build counts up by itself.
         versionCode((System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger())
         versionName "1.0"
+        externalNativeBuild {
+            cmake {
+                // react-native-maps 1.29 still calls a function that React Native 0.89 marks as old, and its build
+                // turns that warning into an error. Keep it a warning; remove this when the package is updated.
+                cppFlags "-Wno-error=deprecated-declarations"
+            }
+        }
     }
     signingConfigs {
         debug {
