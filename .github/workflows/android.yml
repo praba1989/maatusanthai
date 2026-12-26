@@ -1,0 +1,84 @@
+name: Android build
+
+# Started by hand: Actions > Android build > Run workflow. It builds files to download; it does not publish.
+# Repository secrets (Settings > Secrets and variables > Actions):
+#   UPLOAD_KEYSTORE_BASE64, UPLOAD_KEYSTORE_PASSWORD  the Google Play upload key; without them only a test APK is made
+#   GOOGLE_SERVICES_JSON                              Firebase file, for push messages
+#   GOOGLE_MAPS_API_KEY                               for the map
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+      GOOGLE_MAPS_API_KEY: ${{ secrets.GOOGLE_MAPS_API_KEY }}
+      UPLOAD_KEYSTORE_PASSWORD: ${{ secrets.UPLOAD_KEYSTORE_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          package-manager-cache: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: "17"
+      - run: corepack enable
+      - run: pnpm install --frozen-lockfile
+
+      - name: Check the app
+        run: pnpm --filter @maatusanthai/mobile typecheck && pnpm --filter @maatusanthai/mobile test
+
+      - name: Put the secret files in place
+        env:
+          KEYSTORE: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+          SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$SERVICES" ]; then
+            printf '%s' "$SERVICES" > apps/mobile/android/app/google-services.json
+          else
+            echo "::warning::GOOGLE_SERVICES_JSON is not set: this build gets no push messages"
+          fi
+          [ -n "$GOOGLE_MAPS_API_KEY" ] || echo "::warning::GOOGLE_MAPS_API_KEY is not set: the map stays empty"
+          if [ -n "$KEYSTORE" ]; then
+            printf '%s' "$KEYSTORE" | base64 -d > "$RUNNER_TEMP/upload.keystore"
+            echo "UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.keystore" >> "$GITHUB_ENV"
+          else
+            echo "::warning::No upload key: only a test APK is made, not the file for Google Play"
+          fi
+
+      - name: Build the APK for a test phone
+        working-directory: apps/mobile/android
+        run: ./gradlew assembleRelease --no-daemon -PreactNativeArchitectures=armeabi-v7a,arm64-v8a
+      - uses: actions/upload-artifact@v4
+        with:
+          name: test-apk
+          path: apps/mobile/android/app/build/outputs/apk/release/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Build the bundle for Google Play
+        if: env.UPLOAD_KEYSTORE_FILE != ''
+        working-directory: apps/mobile/android
+        run: ./gradlew bundleRelease --no-daemon
+      - uses: actions/upload-artifact@v4
+        if: env.UPLOAD_KEYSTORE_FILE != ''
+        with:
+          name: google-play-aab
+          path: apps/mobile/android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Remove the secret files
+        if: always()
+        run: rm -f "$RUNNER_TEMP/upload.keystore" apps/mobile/android/app/google-services.json

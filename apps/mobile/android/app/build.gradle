@@ -86,6 +86,10 @@ def readEnvValue(String name) {
     return line ? line.substring(name.length() + 1).trim() : ""
 }
 
+// The upload key for Google Play. It is never in Git: .github/workflows/android.yml sets these from GitHub secrets.
+// Without them a release build is signed with the debug key: fine for a test phone, refused by Google Play.
+def uploadKeystore = System.getenv("UPLOAD_KEYSTORE_FILE")
+
 android {
     ndkVersion rootProject.ext.ndkVersion
     buildToolsVersion rootProject.ext.buildToolsVersion
@@ -99,7 +103,8 @@ android {
         manifestPlaceholders = [MAPS_API_KEY: readEnvValue("GOOGLE_MAPS_API_KEY")]
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
+        // Google Play refuses a number it has seen before; the GitHub build counts up by itself.
+        versionCode((System.getenv("ANDROID_VERSION_CODE") ?: "1").toInteger())
         versionName "1.0"
     }
     signingConfigs {
@@ -109,15 +114,21 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (uploadKeystore) {
+            upload {
+                storeFile file(uploadKeystore)
+                storePassword System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+                keyAlias "upload"
+                keyPassword System.getenv("UPLOAD_KEYSTORE_PASSWORD")
+            }
+        }
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
+            signingConfig uploadKeystore ? signingConfigs.upload : signingConfigs.debug
             minifyEnabled enableProguardInReleaseBuilds
             proguardFiles getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro"
         }
