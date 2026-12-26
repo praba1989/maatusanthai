@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import React from 'react';
+import React, { useEffect } from 'react';
 import { Text } from 'react-native';
 
 import { useDrafts } from '../src/drafts/DraftsProvider';
@@ -82,4 +82,18 @@ test('correcting a post shows the files it already has, so a bad photo can be re
   expect(withServerFiles({ ...draft, media: [] }, listing).media).toHaveLength(1);
   const removed = { ...listing, edit: { status: 'draft', data: { remove_media_ids: [5] as unknown as Record<string, never> }, rejection_reason: null, rejection_note: '' } };
   expect(withServerFiles({ ...draft, media: [] }, removed).media).toHaveLength(0);
+});
+
+/** Starts a post at once, before the saved ones have been read. */
+function StartAtOnce() {
+  const { drafts, create } = useDrafts();
+  useEffect(() => void create(), [create]);
+  return <Text>{`${drafts.length} posts${drafts.some((d) => d.localId === 'saved') ? ', saved kept' : ''}`}</Text>;
+}
+
+test('a post started while the saved ones are still loading is kept, and so are they', async () => {
+  mockApi({});
+  await AsyncStorage.setItem('drafts:0', JSON.stringify([{ ...emptyDraft('saved'), animalTypeId: 1 }]));
+  expect(allText(await render(<StartAtOnce />))).toBe('2 posts, saved kept');
+  expect(JSON.parse((await AsyncStorage.getItem('drafts:0')) ?? '[]')).toHaveLength(2);
 });

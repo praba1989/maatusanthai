@@ -44,6 +44,7 @@ function UserDrafts({ children, userId }: { children: ReactNode; userId: number 
   const [ready, setReady] = useState(false);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const latest = useRef<Draft[]>([]);
+  const loaded = useRef(false); // nothing is saved before the saved posts were read, or it would replace them
   const syncing = useRef(new Map<string, Promise<void>>());
 
   useEffect(() => {
@@ -58,8 +59,12 @@ function UserDrafts({ children, userId }: { children: ReactNode; userId: number 
       }
       // An upload cut off by closing the app starts again.
       const restored = (saved ?? []).filter((d) => !isUntouched(d)).map((d) => ({ ...d, media: d.media.map((m) => (m.state === 'uploading' ? { ...m, state: 'waiting' as const, progress: 0 } : m)) }));
-      latest.current = restored;
-      setDrafts(restored);
+      // A post started before the saved ones were read stays, and they are saved together.
+      const started = latest.current;
+      latest.current = [...started, ...restored.filter((d) => !started.some((s) => s.localId === d.localId))];
+      setDrafts(latest.current);
+      loaded.current = true;
+      if (started.length) void saveJson(keyFor(userId), latest.current);
       setReady(true);
     })();
     return () => {
@@ -71,7 +76,7 @@ function UserDrafts({ children, userId }: { children: ReactNode; userId: number 
     (next: Draft[]) => {
       latest.current = next;
       setDrafts(next);
-      void saveJson(keyFor(userId), next);
+      if (loaded.current) void saveJson(keyFor(userId), next);
     },
     [userId],
   );
