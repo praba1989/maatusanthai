@@ -132,9 +132,9 @@ export const en = {
     },
     masterData: { animalTypes: 'Animal types', breeds: 'Breeds', reasons: 'Rejection reasons' },
     staff: { addStaff: 'Add staff', password: 'Password (12 characters or more)', moderator: 'Moderator', superAdmin: 'Super admin' },
+    userDetails: { show: 'Details', title: 'User details: {name}', language: 'App language', noPosts: 'No posts yet.', morePosts: 'Only the newest {count} posts are shown. Search the name in Posts for the rest.' },
     credits: {
-      show: 'Plan and credits',
-      title: 'Plan and credits: {name}',
+      heading: 'Plan and credits',
       column: 'Contacts / posts left',
       posts: 'posts',
       contacts: 'contacts',

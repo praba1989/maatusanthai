@@ -244,7 +244,7 @@ Posts and contacts are separate balances. Unused balance does not expire. A top-
 - Tell the seller when a post or its changes are approved or rejected (with the reason), and when an admin removes a post. It is in the in-app list at once; the push goes out from 7 am to 8 pm.
 - Messages are in the user's language and never contain a phone number or exact location.
 - The demo account (for Google Play's reviewers) sees only made-up posts and never a real person's post or number. Nobody else sees its posts: not in the app, on the website or in alerts. The dashboard does not count it.
-- A super admin can see each user's plans, balances and opened sellers, set the number of posts or contacts left (0 to 1000), and close an opened seller. Each change is in the ledger and the audit log. Moderators see only the numbers left.
+- Admin > Users > Details shows one user's profile and posts to all staff. A super admin also sees the user's plans, balances and opened sellers there, can set the number of posts or contacts left (0 to 1000), and close an opened seller. Each change is in the ledger and the audit log. Moderators see only the numbers left.
 - The admin dashboard shows counts since the start, or for a period (last 7, 15 or 30 days, 6 months, 1 year, or chosen dates). Dates are India days. Income is shown only to super admins.
 - Staff can send one user a message in their own words (up to 300 characters), about a post or in general. It is in the in-app list at once; the push goes out from 7 am to 8 pm. The audit log records who sent it.
 - Every push is also saved to the in-app list.

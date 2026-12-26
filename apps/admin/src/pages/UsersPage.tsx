@@ -4,7 +4,7 @@ import { useState } from 'react';
 
 import { api } from '../auth';
 import { ContactButton } from '../ContactButton';
-import { CreditsButton } from '../CreditsButton';
+import { UserDetailsButton } from '../UserDetailsButton';
 import { ConfirmButton, Empty, ErrorNotice, Loading, Table, TableBar } from '../components';
 import { DateFilter } from '../DateFilter';
 import { rangeQuery, useDateRange } from '../dateRange';
@@ -83,9 +83,9 @@ export function UsersPage() {
               <td>{u.contacts_left} / {u.posts_left}</td>
               <td>{date(u.created_at)}</td>
               <td className="row-actions">
+                {!u.deleted && <UserDetailsButton user={u} accountType={accountTypeText(u.account_type, t)} />}
                 {!u.deleted && <MessageButton userId={u.id} name={u.name} language={u.language} />}
                 {!u.deleted && <ContactButton userId={u.id} />}
-                {!u.deleted && <CreditsButton userId={u.id} name={u.name} />}
                 {!u.deleted && u.account_type === 'broker' && (
                   <ConfirmButton
                     label={u.broker_rejected ? t.admin.broker.restore : t.admin.broker.stop}

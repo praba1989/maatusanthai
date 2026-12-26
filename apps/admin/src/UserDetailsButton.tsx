@@ -1,4 +1,4 @@
-import { fill, formatRupees } from '@maatusanthai/shared';
+import { fill, formatRupees, type ApiComponents } from '@maatusanthai/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 
@@ -7,25 +7,72 @@ import { ConfirmButton, Empty, ErrorNotice, Loading, Modal, StatusChip, Table } 
 import { useI18n } from './i18n';
 import { unwrap } from './query';
 
+type User = ApiComponents['schemas']['UserRow'];
 type Kind = 'post' | 'contact';
 const MOST = 1000;
 
-/** A user's plans, balances and opened contacts. Super admins only; the API checks this too. */
-export function CreditsButton({ userId, name }: { userId: number; name: string }) {
-  const { t } = useI18n();
+/** Everything about one user on one screen. Plans and credits are for super admins only; the API checks this too. */
+export function UserDetailsButton({ user, accountType }: { user: User; accountType: string }) {
+  const { t, language } = useI18n();
   const { staff } = useAuth();
   const [open, setOpen] = useState(false);
-  if (staff?.role !== 'super_admin') return null;
+  const d = t.admin.userDetails;
   return (
     <>
       <button type="button" onClick={() => setOpen(true)}>
-        {t.admin.credits.show}
+        {d.show}
       </button>
       {open && (
-        <Modal side label={fill(t.admin.credits.title, { name: name || `#${userId}` })} onClose={() => setOpen(false)}>
-          <UserCredits userId={userId} />
+        <Modal side label={fill(d.title, { name: user.name || `#${user.id}` })} onClose={() => setOpen(false)}>
+          <dl className="facts">
+            <dt>#</dt>
+            <dd>{user.id}</dd>
+            <dt>{t.admin.field.name}</dt>
+            <dd>{user.name || '—'}</dd>
+            <dt>{t.admin.field.phoneLast4}</dt>
+            <dd>{user.phone_last4 ? `****${user.phone_last4}` : '—'}</dd>
+            <dt>{t.admin.field.accountType}</dt>
+            <dd>{accountType || '—'}</dd>
+            <dt>{t.admin.field.district}</dt>
+            <dd>{user.district ?? '—'}</dd>
+            <dt>{d.language}</dt>
+            <dd>{user.language === 'ta' ? t.language.ta : t.language.en}</dd>
+            <dt>{t.admin.field.created}</dt>
+            <dd>{new Date(user.created_at).toLocaleDateString(language === 'ta' ? 'ta-IN' : 'en-IN', { timeZone: 'Asia/Kolkata' })}</dd>
+          </dl>
+          <UserPosts userId={user.id} />
+          {staff?.role === 'super_admin' && <UserCredits userId={user.id} />}
         </Modal>
       )}
+    </>
+  );
+}
+
+const POSTS_SHOWN = 20;
+
+function UserPosts({ userId }: { userId: number }) {
+  const { t, language } = useI18n();
+  const query = useQuery({ queryKey: ['listings', 'of-user', userId], queryFn: () => unwrap(api.GET('/admin/listings', { params: { query: { seller_id: userId, limit: POSTS_SHOWN } } })) });
+  return (
+    <>
+      <h3>{t.admin.field.posts}</h3>
+      {query.isPending && <Loading />}
+      {query.isError && <ErrorNotice onRetry={() => void query.refetch()} />}
+      {query.data?.items.length === 0 && <Empty>{t.admin.userDetails.noPosts}</Empty>}
+      {query.data && query.data.items.length > 0 && (
+        <Table head={['#', t.admin.field.animal, t.admin.field.price, t.admin.field.date, t.admin.field.status]}>
+          {query.data.items.map((r) => (
+            <tr key={r.id}>
+              <td className="muted">#{r.id}</td>
+              <td>{r.animal_type}</td>
+              <td>{r.price_paise ? formatRupees(r.price_paise) : '—'}</td>
+              <td>{new Date(r.created_at).toLocaleDateString(language === 'ta' ? 'ta-IN' : 'en-IN', { timeZone: 'Asia/Kolkata' })}</td>
+              <td><StatusChip status={r.status === 'draft' ? 'rejected' : r.status} /></td>
+            </tr>
+          ))}
+        </Table>
+      )}
+      {query.data?.next_cursor && <p className="hint">{fill(t.admin.userDetails.morePosts, { count: POSTS_SHOWN })}</p>}
     </>
   );
 }
@@ -55,6 +102,7 @@ function UserCredits({ userId }: { userId: number }) {
   const kinds: Record<string, string> = { post: c.posts, contact: c.contacts };
   return (
     <>
+      <h3>{c.heading}</h3>
       <p className="hint">{d.payments_on ? t.admin.plans.paymentsOn : t.admin.plans.paymentsOff}</p>
       {(save.isError || close.isError) && <ErrorNotice />}
       {[{ kind: 'contact' as const, left: d.contacts_left }, { kind: 'post' as const, left: d.posts_left }].map(({ kind, left }) => (

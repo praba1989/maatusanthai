@@ -407,7 +407,7 @@ describe('admin panel', () => {
     await waitFor(() => expect(calls).toContain('POST /admin/users/4/broker-reject'));
   });
 
-  it('shows plan and credits to a super admin, and asks before changing them', async () => {
+  it('shows posts, plan and credits of a user to a super admin, and asks before changing them', async () => {
     const row = { id: 4, name: 'Velu', phone_last4: '1234', account_type: 'farmer', district: 'Erode', posts: 3, posts_left: 3, contacts_left: 5, created_at: '2026-12-01T00:00:00Z', deleted: false, broker_rejected: false };
     const sent: unknown[] = [];
     let left = 5;
@@ -420,6 +420,7 @@ describe('admin panel', () => {
     handlers['POST /admin/auth/login'] = () => [200, { staff: { ...moderator, role: 'super_admin' }, tokens }];
     handlers['GET /admin/users'] = () => [200, { next_cursor: null, items: [row] }];
     handlers['GET /admin/users/4/credits'] = () => [200, answer()];
+    handlers['GET /admin/listings'] = () => [200, { next_cursor: null, items: [{ id: 77, status: 'live', animal_type: 'Buffalo', district: 'Erode', price_paise: 7500000, seller_id: 4, seller_name: 'Velu', seller_language: 'ta', is_private: false, rejection_en: null, rejection_ta: null, created_at: '2026-12-20T10:00:00Z', updated_at: '2026-12-20T10:00:00Z' }] }];
     handlers['POST /admin/users/4/credits'] = (body) => {
       sent.push(body);
       left = 0;
@@ -432,8 +433,9 @@ describe('admin panel', () => {
     const user = await logIn();
     await user.click(screen.getByText('Users', { selector: 'a' }));
     expect(await screen.findByText('5 / 3')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Plan and credits' }));
+    await user.click(screen.getByRole('button', { name: 'Details' }));
     expect(await screen.findByText('Silver')).toBeInTheDocument();
+    expect(await screen.findByText('Buffalo')).toBeInTheDocument();
     expect(screen.getByText('Opened while free')).toBeInTheDocument();
     const box = screen.getByLabelText('How many contacts are left');
     await user.clear(box);
@@ -455,6 +457,11 @@ describe('admin panel', () => {
     await user.click(screen.getByText('Users', { selector: 'a' }));
     await screen.findByText('Velu');
     expect(screen.queryByRole('button', { name: 'Contact' })).not.toBeInTheDocument();
+    // A moderator can open the details, but not the plans and credits.
+    handlers['GET /admin/listings'] = () => [200, { next_cursor: null, items: [] }];
+    await user.click(screen.getByRole('button', { name: 'Details' }));
+    expect(await screen.findByText('No posts yet.')).toBeInTheDocument();
+    expect(calls).not.toContain('GET /admin/users/4/credits');
     cleanup();
 
     handlers['POST /admin/auth/login'] = () => [200, { staff: { ...moderator, role: 'super_admin' }, tokens }];
