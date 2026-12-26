@@ -20,6 +20,7 @@ import { TextField } from '../../components/TextField';
 import { fill, useI18n } from '../../i18n';
 import { api, ApiFailure, unwrap, type Schemas } from '../../lib/api';
 import { placeText } from '../../lib/place';
+import { playVideo } from '../../lib/playVideo';
 import { useFavourite } from '../../lib/favourite';
 import { PAGE_WIDTH } from '../../lib/layout';
 import { useMasterData } from '../../lib/masterData';
@@ -226,7 +227,7 @@ export function DetailScreen({ listingId, onBack, onNoContacts, onOpenEnquiries 
             <Text style={[text('body', 'semibold'), styles.good]}>{app.detail.healthPaper}</Text>
           </View>
         )}
-        {d.video && <Button label="▶ Video" variant="secondary" onPress={() => d.video && void Linking.openURL(d.video.url)} />}
+        {d.video && <Button label={`▶ ${app.detail.video}`} variant="secondary" onPress={() => d.video && playVideo(d.video.url, { close: app.detail.closeVideo, failed: app.detail.videoFailed })} />}
         {d.description ? <Text style={text('body')}>{d.description}</Text> : null}
 
         <View style={styles.seller}>

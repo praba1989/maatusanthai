@@ -280,14 +280,14 @@ export function AddAnimalScreen({ localId, onDone, onBack, onProfile }: { localI
             <ChipGroup options={[{ value: 'female' as const, label: app.add.female }, { value: 'male' as const, label: app.add.male }]} value={current.sex || null} onChange={(sex) => set(sex === 'male' ? { sex, milk: '' } : { sex })} />
             <View style={styles.pair}>
               <View style={styles.half}>
-                <TextField label={app.add.ageYears} value={current.ageYears} onChangeText={(v) => set({ ageYears: v.replace(/\D/g, '').slice(0, 2) })} keyboardType="number-pad" testID="age-years" />
+                <TextField label={app.add.ageYears} value={current.ageYears} onChangeText={(v) => set({ ageYears: v.replace(/\D/g, '').slice(0, 2) })} maxLength={2} keyboardType="number-pad" testID="age-years" />
               </View>
               <View style={styles.half}>
-                <TextField label={app.add.ageMonths} value={current.ageMonths} onChangeText={(v) => set({ ageMonths: v.replace(/\D/g, '').slice(0, 2) })} keyboardType="number-pad" />
+                <TextField label={app.add.ageMonths} value={current.ageMonths} onChangeText={(v) => set({ ageMonths: v.replace(/\D/g, '').slice(0, 2) })} maxLength={2} keyboardType="number-pad" />
               </View>
             </View>
             {type && milkKinds.includes(type.code) && current.sex !== 'male' && (
-              <TextField label={app.add.milk} value={current.milk} onChangeText={(v) => set({ milk: v.replace(/[^0-9.]/g, '').slice(0, 4) })} keyboardType="decimal-pad" />
+              <TextField label={app.add.milk} value={current.milk} onChangeText={(v) => set({ milk: v.replace(/[^0-9.]/g, '').slice(0, 4) })} maxLength={4} keyboardType="decimal-pad" />
             )}
             {isBroker ? (
               <>

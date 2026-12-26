@@ -389,6 +389,7 @@ export const en = {
             'The posts you make: photos, video, details, price, health papers and the place of the animal.',
             'Your enquiries, saved animals, reports and purchases.',
             'If you allow messages, a code from your phone that lets us send them.',
+            'If you press the microphone to speak instead of typing, your phone’s own speech app (usually Google) turns your voice into text. We receive only the text, never the sound.',
           ],
         },
         {

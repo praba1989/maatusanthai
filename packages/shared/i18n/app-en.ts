@@ -78,8 +78,13 @@ export const appEn = {
     credits: 'Posts left: {posts}. Contacts left: {contacts}',
     unlimited: 'Posting and contacts are free for now',
   },
+  voice: {
+    speak: 'Speak instead of typing: {field}',
+    unclear: 'That was not clear. Press the microphone and say it again.',
+    unavailable: 'Speaking does not work on this phone. Install or update the Google app, or type here.',
+  },
   location: {
-    searchVillage: 'Type the village name',
+    searchVillage: 'Type or say the village name',
     noResults: 'No village found. Check the spelling or try a nearby village.',
     inTaluk: '{taluk} taluk, {district} district',
     withCode: '{village} (village code {code})',
@@ -248,6 +253,9 @@ export const appEn = {
     favouritesEmpty: 'Tap the heart on an animal to save it here.',
   },
   detail: {
+    video: 'Watch the video',
+    closeVideo: 'Close the video',
+    videoFailed: 'The video cannot be played. Check your internet and try again.',
     seller: 'Seller',
     memberSince: 'On MaatuSanthai since {date}',
     healthPaper: 'Health paper available',

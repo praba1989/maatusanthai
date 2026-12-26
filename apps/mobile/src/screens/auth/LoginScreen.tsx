@@ -129,7 +129,7 @@ export function LoginScreen() {
               <>
                 <Text style={text('title', 'semibold')}>{app.login.codeTitle}</Text>
                 <Text style={text('body')}>{fill(app.login.codeSentTo, { phone: `+91 ${phone}` })}</Text>
-                <TextField key="code" label={app.login.code} error={error} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} testID="code" autoFocus />
+                <TextField key="code" label={app.login.code} error={error} value={code} onChangeText={(v) => setCode(v.replace(/\D/g, '').slice(0, 6))} keyboardType="number-pad" maxLength={6} testID="code" autoFocus voice={false} />
                 <Button label={app.login.verify} onPress={() => void withCode()} loading={busy} disabled={code.length !== 6} testID="verify" />
                 {wait > 0 ? (
                   <Text style={[text('label'), styles.muted]}>{fill(app.login.resendIn, { seconds: wait })}</Text>

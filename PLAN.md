@@ -38,6 +38,8 @@ One person builds, tests and runs this, so the plan keeps the number of moving p
 
 After Phase 5, do Phase 8 before 6 and 7 if you want to show the app to people early. Payments stay off, so nothing in the pilot depends on Phase 7.
 
+**Speaking instead of typing:** on Android every typed field has a microphone, except the PIN and the login code. The phone's own speech app turns the voice into text, in the app's language. We never get the sound. A number that is not fully understood is not filled in; the person is asked to say it again.
+
 **Can wait until after the pilot:** iOS, UPI gateway, buyer-saved alerts, home banners, CSV exports, voice notes, and the monthly location update. Create their tables only when you build them.
 
 **Do not cut:** OTP limits, the state machine tests, phone number and location protection, the credit ledger, audit log and backups.
